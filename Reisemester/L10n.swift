@@ -1,0 +1,22 @@
+import Foundation
+
+nonisolated enum AppLanguage: String, Codable, Sendable, CaseIterable, Identifiable {
+    case no, en
+    var id: String { rawValue }
+    var label: String { self == .no ? "Norsk 🇳🇴" : "English 🇬🇧" }
+}
+
+/// Tiny bilingual helper: t("Hjem", "Home"). The chosen language is stored
+/// in UserDefaults by GameStore; Lang reads the same key so non-View code
+/// (models, level names) can localise too.
+nonisolated enum Lang {
+    static var current: AppLanguage {
+        if let raw = UserDefaults.standard.string(forKey: "appLanguage"),
+           let lang = AppLanguage(rawValue: raw) { return lang }
+        return Locale.preferredLanguages.first?.hasPrefix("en") == true ? .en : .no
+    }
+    static var isEnglish: Bool { current == .en }
+    static func tr(_ no: String, _ en: String) -> String { isEnglish ? en : no }
+}
+
+nonisolated func t(_ no: String, _ en: String) -> String { Lang.tr(no, en) }
