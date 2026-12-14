@@ -1,0 +1,262 @@
+import SwiftUI
+
+nonisolated struct FamilyMember: Codable, Identifiable, Hashable, Sendable {
+    var id: String
+    var name: String
+    var avatar: String
+    var age: Int
+    var isAdult: Bool { age >= 18 }
+    /// Younger players get a bonus so a 6-year-old and a 10-year-old compete on equal terms.
+    var factor: Double { age < 7 ? 1.6 : age < 10 ? 1.3 : age < 13 ? 1.1 : 1.0 }
+}
+
+let avatarChoices = ["🦊", "🐼", "🦁", "🐯", "🐸", "🐵", "🦄", "🐙", "🐶", "🐱", "🦖", "🐰", "🐻", "🐧", "🦉", "🐢", "🚀", "⚽️", "🌈", "🍕"]
+
+extension GameStore {
+    var activeMember: FamilyMember? { members.first { $0.id == activeMemberId } ?? members.first }
+    var activeName: String { activeMember?.name ?? playerName }
+
+    static func dayKey(_ d: Date = Date()) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
+
+    func addMember(name: String, avatar: String, age: Int) {
+        let m = FamilyMember(id: UUID().uuidString, name: name, avatar: avatar, age: age)
+        members.append(m)
+        if members.count == 1 || activeMemberId.isEmpty { activeMemberId = m.id }
+    }
+    func updateMember(_ m: FamilyMember) { if let i = members.firstIndex(where: { $0.id == m.id }) { members[i] = m } }
+    func deleteMember(_ id: String) {
+        guard members.count > 1 else { return }
+        members.removeAll { $0.id == id }
+        if activeMemberId == id { activeMemberId = members.first?.id ?? "" }
+    }
+
+    func rawPoints(_ m: FamilyMember, today: Bool) -> Int {
+        if today { return max(0, ledger[Self.dayKey()]?[m.id] ?? 0) }
+        return max(0, ledger.values.reduce(0) { $0 + ($1[m.id] ?? 0) })
+    }
+    func fairPoints(_ m: FamilyMember, today: Bool) -> Int {
+        Int((Double(rawPoints(m, today: today)) * m.factor).rounded())
+    }
+    func standings(today: Bool) -> [(member: FamilyMember, raw: Int, fair: Int)] {
+        members.map { ($0, rawPoints($0, today: today), fairPoints($0, today: today)) }
+            .sorted { $0.fair > $1.fair }
+    }
+    /// Average fair points per player, so a team with more players is not favoured.
+    func teamAverage(adults: Bool, today: Bool) -> (avg: Double, count: Int) {
+        let t = members.filter { $0.isAdult == adults }
+        guard !t.isEmpty else { return (0, 0) }
+        return (Double(t.reduce(0) { $0 + fairPoints($1, today: today) }) / Double(t.count), t.count)
+    }
+}
+
+struct AvatarBubble: View {
+    let avatar: String
+    var size: CGFloat = 56
+    var tint: Color = Theme.sign
+    var body: some View {
+        Text(avatar).font(.system(size: size * 0.56))
+            .frame(width: size, height: size)
+            .background(tint.opacity(0.35), in: Circle())
+            .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 2))
+    }
+}
+
+// MARK: - Who plays
+
+struct WhoPlaysSheet: View {
+    @Environment(GameStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var editing: FamilyMember?
+    @State private var adding = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 16) {
+                    Text("Hvem spiller nå? Stjernene du tjener teller på ditt lag.")
+                        .font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
+                        ForEach(Array(store.members.enumerated()), id: \.element.id) { i, m in
+                            let on = store.activeMember?.id == m.id
+                            Button { store.activeMemberId = m.id; dismiss() } label: {
+                                VStack(spacing: 8) {
+                                    AvatarBubble(avatar: m.avatar, size: 68, tint: Theme.palette[i % Theme.palette.count])
+                                    Text(m.name).font(.headline).lineLimit(1)
+                                    Text(m.isAdult ? "Voksen" : "\(m.age) år").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                                }
+                                .foregroundStyle(Theme.ink).frame(maxWidth: .infinity).padding(.vertical, 14)
+                                .signCard(fill: on ? Theme.sign.opacity(0.3) : Theme.surface)
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                Button("Rediger", systemImage: "pencil") { editing = m }
+                                if store.members.count > 1 { Button("Slett", systemImage: "trash", role: .destructive) { store.deleteMember(m.id) } }
+                            }
+                        }
+                        Button { adding = true } label: {
+                            VStack(spacing: 8) {
+                                Image(systemName: "plus").font(.title.weight(.bold)).foregroundStyle(Theme.alpine)
+                                    .frame(width: 68, height: 68).background(Theme.surface, in: Circle())
+                                    .overlay(Circle().strokeBorder(Theme.outline, style: StrokeStyle(lineWidth: 2, dash: [5, 4])))
+                                Text("Ny spiller").font(.headline)
+                            }
+                            .foregroundStyle(Theme.ink).frame(maxWidth: .infinity).padding(.vertical, 14)
+                        }.buttonStyle(.plain)
+                    }
+                    Text("Hold inne på en spiller for å endre eller slette.").font(.caption).foregroundStyle(Theme.muted)
+                }.padding(20)
+            }
+            .screenBackground()
+            .navigationTitle("Hvem spiller?").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Ferdig") { dismiss() } } }
+            .sheet(isPresented: $adding) { MemberEditor(member: nil) }
+            .sheet(item: $editing) { MemberEditor(member: $0) }
+        }
+    }
+}
+
+struct MemberEditor: View {
+    @Environment(GameStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let member: FamilyMember?
+    @State private var name = ""
+    @State private var avatar = "🦊"
+    @State private var age = 9
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Navn") { TextField("Navn", text: $name).textInputAutocapitalization(.words) }
+                Section("Figur") {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 10) {
+                        ForEach(avatarChoices, id: \.self) { a in
+                            Button { avatar = a } label: {
+                                Text(a).font(.title).frame(width: 52, height: 52)
+                                    .background(avatar == a ? Theme.sign.opacity(0.5) : Color.clear, in: Circle())
+                                    .overlay(Circle().strokeBorder(avatar == a ? Theme.outline : .clear, lineWidth: 2))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                Section {
+                    Stepper("Alder: \(age) år", value: $age, in: 3...99)
+                } footer: {
+                    Text(age >= 18 ? "Spiller på de voksnes lag." : "Spiller på barnas lag. Yngre spillere får litt bonuspoeng på poengtavla, så alle har like sjanse.")
+                }
+            }
+            .navigationTitle(member == nil ? "Ny spiller" : "Rediger").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Lagre") {
+                        let n = name.trimmingCharacters(in: .whitespaces)
+                        if var m = member { m.name = n; m.avatar = avatar; m.age = age; store.updateMember(m) }
+                        else { store.addMember(name: n, avatar: avatar, age: age) }
+                        dismiss()
+                    }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onAppear {
+                if let m = member { name = m.name; avatar = m.avatar; age = m.age }
+                else { avatar = avatarChoices.first { a in !store.members.contains { $0.avatar == a } } ?? "🦊" }
+            }
+        }
+    }
+}
+
+// MARK: - Scoreboard
+
+struct LeaderboardView: View {
+    @Environment(GameStore.self) private var store
+    @State private var today = true
+    @State private var showWho = false
+
+    var body: some View {
+        let rows = store.standings(today: today)
+        let top = rows.first
+        ScrollView {
+            VStack(spacing: 16) {
+                Picker("Periode", selection: $today) { Text("I dag").tag(true); Text("Totalt").tag(false) }.pickerStyle(.segmented)
+
+                winnerCard(top)
+                teamCard
+                VStack(spacing: 10) {
+                    ForEach(Array(rows.enumerated()), id: \.element.member.id) { i, r in
+                        HStack(spacing: 12) {
+                            Text(i == 0 && r.fair > 0 ? "🥇" : i == 1 && r.fair > 0 ? "🥈" : i == 2 && r.fair > 0 ? "🥉" : "\(i + 1)")
+                                .font(.title3.weight(.heavy)).frame(width: 32)
+                            AvatarBubble(avatar: r.member.avatar, size: 44, tint: tint(r.member))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(r.member.name).font(.headline)
+                                Text(r.member.isAdult ? "Voksne" : "Barna").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                            }
+                            Spacer()
+                            VStack(alignment: .trailing, spacing: 1) {
+                                HStack(spacing: 3) { Text("\(r.fair)").font(.title3.weight(.heavy)); Image(systemName: "star.fill").foregroundStyle(Theme.sign) }
+                                if r.member.factor > 1 { Text("\(r.raw) × \(r.member.factor.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "nb_NO"))))").font(.caption2).foregroundStyle(Theme.muted) }
+                            }
+                        }
+                        .foregroundStyle(Theme.ink).padding(12).signCard()
+                    }
+                }
+                Text("Rettferdige poeng: under 7 år ×1,6 · 7–9 år ×1,3 · 10–12 år ×1,1. Lagene sammenlignes på snitt per spiller.")
+                    .font(.caption).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+            }.padding(20)
+        }
+        .screenBackground().navigationTitle("Poengtavle")
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Spillere", systemImage: "person.2.fill") { showWho = true } } }
+        .sheet(isPresented: $showWho) { WhoPlaysSheet() }
+    }
+
+    private func tint(_ m: FamilyMember) -> Color {
+        let i = store.members.firstIndex(of: m) ?? 0
+        return Theme.palette[i % Theme.palette.count]
+    }
+
+    @ViewBuilder private func winnerCard(_ top: (member: FamilyMember, raw: Int, fair: Int)?) -> some View {
+        VStack(spacing: 8) {
+            if let top, top.fair > 0 {
+                Text(today ? "🏆 Dagens vinner" : "🏆 Størst totalt").font(.headline.weight(.heavy))
+                AvatarBubble(avatar: top.member.avatar, size: 84, tint: .white)
+                Text(top.member.name).font(.system(size: 30, weight: .heavy, design: .rounded))
+                Text("\(top.fair) ⭐").font(.title3.weight(.bold))
+            } else {
+                MascotView(size: 64)
+                Text("Ingen poeng ennå").font(.title3.weight(.heavy))
+                Text(today ? "Spill noe, så dukker dagens vinner opp her!" : "Spill noe sammen for å komme i gang!").font(.subheadline)
+            }
+        }
+        .foregroundStyle(Theme.fixedInk).frame(maxWidth: .infinity).padding(20)
+        .background(LinearGradient(colors: [Theme.sign, Color(red: 1, green: 0.82, blue: 0.35)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                    in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(Theme.fixedInk, lineWidth: 2))
+    }
+
+    @ViewBuilder private var teamCard: some View {
+        let kids = store.teamAverage(adults: false, today: today), adults = store.teamAverage(adults: true, today: today)
+        if kids.count > 0 && adults.count > 0 {
+            let total = max(kids.avg + adults.avg, 1)
+            let leader = kids.avg == adults.avg ? "Uavgjort!" : kids.avg > adults.avg ? "Barna leder! 🎉" : "De voksne leder! 💪"
+            VStack(spacing: 10) {
+                Text("Barna mot de voksne").font(.headline.weight(.heavy))
+                GeometryReader { geo in
+                    HStack(spacing: 3) {
+                        Rectangle().fill(Theme.coral).frame(width: max(24, geo.size.width * kids.avg / total))
+                        Rectangle().fill(Theme.sky)
+                    }
+                    .clipShape(Capsule()).overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 2))
+                }.frame(height: 22)
+                HStack {
+                    VStack(alignment: .leading) { Text("🧒 Barna").font(.subheadline.weight(.bold)); Text("\(kids.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ i snitt").font(.caption).foregroundStyle(Theme.muted) }
+                    Spacer()
+                    VStack(alignment: .trailing) { Text("De voksne 🧑").font(.subheadline.weight(.bold)); Text("\(adults.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ i snitt").font(.caption).foregroundStyle(Theme.muted) }
+                }
+                Text(leader).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.alpine)
+            }
+            .foregroundStyle(Theme.ink).padding(16).signCard()
+        }
+    }
+}
