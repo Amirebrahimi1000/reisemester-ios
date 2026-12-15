@@ -1,0 +1,395 @@
+package no.reisemester.app.screens
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import no.reisemester.app.AgeStepper
+import no.reisemester.app.core.FamilyMember
+import no.reisemester.app.core.Standing
+import no.reisemester.app.core.avatarChoices
+import no.reisemester.app.ui.AvatarBubble
+import no.reisemester.app.ui.LocalStore
+import no.reisemester.app.ui.MascotView
+import no.reisemester.app.ui.Page
+import no.reisemester.app.ui.Sheet
+import no.reisemester.app.ui.Theme
+import no.reisemester.app.ui.signCard
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.max
+
+// MARK: - Who plays
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun WhoPlaysSheet(onDismiss: () -> Unit) {
+    val store = LocalStore.current
+    var editing by remember { mutableStateOf<FamilyMember?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val palette = Theme.palette
+    val outline = Theme.outline
+
+    Sheet(title = "Hvem spiller?", onDismiss = onDismiss, confirmLabel = "Ferdig") {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(100.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("Hvem spiller nå? Stjernene du tjener teller på ditt lag.",
+                    fontSize = 15.sp, color = Theme.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
+            }
+            itemsIndexed(store.members, key = { _, m -> m.id }) { i, m ->
+                val on = store.activeMember?.id == m.id
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .signCard(fill = if (on) Theme.sign.copy(alpha = 0.3f) else Theme.surface)
+                            .combinedClickable(
+                                onClick = { store.activeMemberId = m.id; onDismiss() },
+                                onLongClick = { menu = true },
+                            )
+                            .padding(vertical = 14.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AvatarBubble(m.avatar, size = 68.dp, tint = palette[i % palette.size])
+                        Text(m.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (m.isAdult) "Voksen" else "${m.age} år", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Rediger") },
+                            leadingIcon = { Icon(Icons.Filled.Edit, null) },
+                            onClick = { menu = false; editing = m },
+                        )
+                        if (store.members.size > 1) {
+                            DropdownMenuItem(
+                                text = { Text("Slett", color = Theme.bad) },
+                                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Theme.bad) },
+                                onClick = { menu = false; store.deleteMember(m.id) },
+                            )
+                        }
+                    }
+                }
+            }
+            item {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(Theme.radius)).clickable { adding = true }.padding(vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(
+                        Modifier.size(68.dp).clip(CircleShape).background(Theme.surface, CircleShape)
+                            .drawBehind {
+                                val w = 2.dp.toPx()
+                                drawCircle(
+                                    color = outline, radius = size.minDimension / 2 - w / 2,
+                                    style = Stroke(width = w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                                )
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.Add, null, tint = Theme.alpine, modifier = Modifier.size(32.dp)) }
+                    Text("Ny spiller", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                }
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Text("Hold inne på en spiller for å endre eller slette.", fontSize = 12.sp, color = Theme.muted,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+
+    if (adding) MemberEditorSheet(member = null, onDismiss = { adding = false })
+    editing?.let { m -> MemberEditorSheet(member = m, onDismiss = { editing = null }) }
+}
+
+@Composable
+fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
+    val store = LocalStore.current
+    var name by remember { mutableStateOf(member?.name ?: "") }
+    var avatar by remember {
+        mutableStateOf(member?.avatar ?: (avatarChoices.firstOrNull { a -> store.members.none { it.avatar == a } } ?: "🦊"))
+    }
+    var age by remember { mutableIntStateOf(member?.age ?: 9) }
+    val valid = name.trim().isNotEmpty()
+
+    Sheet(
+        title = if (member == null) "Ny spiller" else "Rediger",
+        onDismiss = onDismiss,
+        cancelLabel = "Avbryt",
+        confirmLabel = "Lagre",
+        confirmEnabled = valid,
+        onConfirm = {
+            val n = name.trim()
+            if (n.isNotEmpty()) {
+                if (member != null) store.updateMember(member.copy(name = n, avatar = avatar, age = age))
+                else store.addMember(n, avatar, age)
+                onDismiss()
+            }
+        },
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FamilySectionHeader("Navn")
+            OutlinedTextField(
+                value = name, onValueChange = { name = it },
+                placeholder = { Text("Navn") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                shape = RoundedCornerShape(Theme.radius),
+                colors = parentFieldColors(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FamilySectionHeader("Figur")
+            Column(Modifier.fillMaxWidth().signCard().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                avatarChoices.chunked(5).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        row.forEach { a ->
+                            val on = avatar == a
+                            Box(
+                                Modifier.size(52.dp).clip(CircleShape)
+                                    .background(if (on) Theme.sign.copy(alpha = 0.5f) else Color.Transparent, CircleShape)
+                                    .border(2.dp, if (on) Theme.outline else Color.Transparent, CircleShape)
+                                    .clickable { avatar = a },
+                                contentAlignment = Alignment.Center,
+                            ) { Text(a, fontSize = 28.sp) }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().signCard().padding(horizontal = 14.dp, vertical = 6.dp)) {
+                AgeStepper(age, onChange = { age = it })
+            }
+            Text(
+                if (age >= 18) "Spiller på de voksnes lag." else "Spiller på barnas lag. Yngre spillere får litt bonuspoeng på poengtavla, så alle har like sjanse.",
+                fontSize = 13.sp, color = Theme.muted, modifier = Modifier.padding(horizontal = 4.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FamilySectionHeader(text: String) {
+    Text(text.uppercase(), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted,
+        modifier = Modifier.padding(start = 4.dp, top = 8.dp))
+}
+
+// MARK: - Scoreboard
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LeaderboardScreen() {
+    val store = LocalStore.current
+    var today by remember { mutableStateOf(true) }
+    var showWho by remember { mutableStateOf(false) }
+    val rows = store.standings(today)
+    val top = rows.firstOrNull()
+    val palette = Theme.palette
+    fun tint(m: FamilyMember): Color {
+        val i = store.members.indexOfFirst { it.id == m.id }.coerceAtLeast(0)
+        return palette[i % palette.size]
+    }
+    val factorFormat = remember {
+        NumberFormat.getNumberInstance(Locale.forLanguageTag("nb-NO")).apply { minimumFractionDigits = 0; maximumFractionDigits = 1 }
+    }
+
+    Page(
+        title = "Poengtavle",
+        actions = {
+            IconButton(onClick = { showWho = true }) { Icon(Icons.Filled.People, "Spillere", tint = Theme.alpine) }
+        },
+    ) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(true to "I dag", false to "Totalt").forEachIndexed { i, (value, label) ->
+                    SegmentedButton(
+                        selected = today == value,
+                        onClick = { today = value },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                    ) { Text(label) }
+                }
+            }
+
+            LeaderboardWinnerCard(top, today)
+            LeaderboardTeamCard(today)
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                rows.forEachIndexed { i, r ->
+                    Row(
+                        Modifier.fillMaxWidth().signCard().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val medal = when {
+                            i == 0 && r.fair > 0 -> "🥇"
+                            i == 1 && r.fair > 0 -> "🥈"
+                            i == 2 && r.fair > 0 -> "🥉"
+                            else -> "${i + 1}"
+                        }
+                        Text(medal, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink,
+                            textAlign = TextAlign.Center, modifier = Modifier.width(32.dp))
+                        AvatarBubble(r.member.avatar, size = 44.dp, tint = tint(r.member))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(r.member.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                            Text(if (r.member.isAdult) "Voksne" else "Barna", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text("${r.fair}", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink)
+                                Icon(Icons.Filled.Star, null, tint = Theme.sign, modifier = Modifier.size(18.dp))
+                            }
+                            if (r.member.factor > 1) {
+                                Text("${r.raw} × ${factorFormat.format(r.member.factor)}", fontSize = 11.sp, color = Theme.muted)
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                "Rettferdige poeng: under 7 år ×1,6 · 7–9 år ×1,3 · 10–12 år ×1,1. Lagene sammenlignes på snitt per spiller.",
+                fontSize = 12.sp, color = Theme.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    if (showWho) WhoPlaysSheet(onDismiss = { showWho = false })
+}
+
+@Composable
+private fun LeaderboardWinnerCard(top: Standing?, today: Boolean) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier.fillMaxWidth()
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(Theme.sign, Color(1f, 0.82f, 0.35f))), shape)
+            .border(2.dp, Theme.fixedInk, shape)
+            .padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (top != null && top.fair > 0) {
+            Text(if (today) "🏆 Dagens vinner" else "🏆 Størst totalt", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
+            AvatarBubble(top.member.avatar, size = 84.dp, tint = Color.White)
+            Text(top.member.name, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
+            Text("${top.fair} ⭐", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Theme.fixedInk)
+        } else {
+            MascotView(size = 64.dp)
+            Text("Ingen poeng ennå", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
+            Text(if (today) "Spill noe, så dukker dagens vinner opp her!" else "Spill noe sammen for å komme i gang!",
+                fontSize = 15.sp, color = Theme.fixedInk, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun LeaderboardTeamCard(today: Boolean) {
+    val store = LocalStore.current
+    val kids = store.teamAverage(adults = false, today = today)
+    val adults = store.teamAverage(adults = true, today = today)
+    if (kids.count == 0 || adults.count == 0) return
+    val total = max(kids.avg + adults.avg, 1.0)
+    val leader = when {
+        kids.avg == adults.avg -> "Uavgjort!"
+        kids.avg > adults.avg -> "Barna leder! 🎉"
+        else -> "De voksne leder! 💪"
+    }
+    val avgFormat = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 0 } }
+    Column(
+        Modifier.fillMaxWidth().signCard().padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text("Barna mot de voksne", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink)
+        BoxWithConstraints(Modifier.fillMaxWidth().height(22.dp)) {
+            val kidsWidth = (maxWidth * (kids.avg / total).toFloat()).coerceAtLeast(24.dp).coerceAtMost(maxWidth)
+            Row(
+                Modifier.fillMaxSize().clip(CircleShape).border(2.dp, Theme.outline, CircleShape),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Box(Modifier.width(kidsWidth).fillMaxHeight().background(Theme.coral))
+                Box(Modifier.weight(1f).fillMaxHeight().background(Theme.sky))
+            }
+        }
+        Row(Modifier.fillMaxWidth()) {
+            Column(Modifier.weight(1f)) {
+                Text("🧒 Barna", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.ink)
+                Text("${avgFormat.format(kids.avg)} ⭐ i snitt", fontSize = 12.sp, color = Theme.muted)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("De voksne 🧑", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.ink)
+                Text("${avgFormat.format(adults.avg)} ⭐ i snitt", fontSize = 12.sp, color = Theme.muted)
+            }
+        }
+        Text(leader, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.alpine)
+    }
+}

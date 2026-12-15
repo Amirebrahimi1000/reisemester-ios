@@ -24,3 +24,13 @@ Ingen konto, nøkler eller backend trengs.
 
 Innholdsdata ligger i `Reisemester/Resources/*.json` (norsk) og
 `*_en.json` (engelsk).
+
+## Android
+
+Android-versjonen ligger i `android/` (Kotlin + Jetpack Compose) og bruker de
+samme innholdsfilene i `Reisemester/Resources/` som iPhone-appen.
+
+1. Installer Android Studio og åpne mappa `android/`, eller bygg fra terminalen:
+   `cd android && ./gradlew assembleDebug`
+2. APK-filen havner i `android/app/build/outputs/apk/debug/app-debug.apk`.
+3. Enhetstester for poeng og stjerner: `./gradlew testDebugUnitTest`
