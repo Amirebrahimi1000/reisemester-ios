@@ -9,7 +9,7 @@ struct MemoryGame: View {
     private enum Level: String { case lett, vanskelig
         var pairs: Int { self == .lett ? 6 : 8 }
         var cols: Int { self == .lett ? 3 : 4 }
-        var label: String { self == .lett ? "Lett" : "Vanskelig" }
+        var label: String { self == .lett ? t("Lett", "Easy") : t("Vanskelig", "Hard") }
     }
     @State private var players: Int?
     @State private var level: Level?
@@ -28,25 +28,25 @@ struct MemoryGame: View {
         ScrollView {
             VStack(spacing: 14) {
                 if players == nil {
-                    ModePickerView(emoji: "🧠", title: "Husk-spillet",
-                                   desc: "Finn parene! Alene: klar hele brettet. To spillere: finner du et par, får du ett til. Flest par vinner.") { players = $0 }
+                    ModePickerView(emoji: "🧠", title: t("Husk-spillet", "Memory game"),
+                                   desc: t("Finn parene! Alene: klar hele brettet. To spillere: finner du et par, får du ett til. Flest par vinner.", "Find the pairs! Solo: clear the whole board. Two players: find a pair and you get another go. Most pairs wins.")) { players = $0 }
                 } else if level == nil {
-                    BackChip(label: "Antall spillere") { players = nil }
+                    BackChip(label: t("Antall spillere", "Number of players")) { players = nil }
                     VStack(spacing: 12) {
                         Text("🧠").font(.system(size: 50))
-                        Text("Velg vanskelighetsgrad").font(.headline)
+                        Text(t("Velg vanskelighetsgrad", "Choose difficulty")).font(.headline)
                         ForEach([Level.lett, .vanskelig], id: \.self) { l in
                             let done = players == 1 && store.progress.achievements.contains("husk-\(l.rawValue)")
-                            Button("\(l.label) (\(l.pairs) par)\(done ? " ✅" : "")") { start(l) }.buttonStyle(SignButtonStyle())
+                            Button(t("\(l.label) (\(l.pairs) par)", "\(l.label) (\(l.pairs) pairs)") + (done ? " ✅" : "")) { start(l) }.buttonStyle(SignButtonStyle())
                         }
                     }.foregroundStyle(Theme.ink).padding(20).signCard()
                 } else if let level {
-                    BackChip(label: "Nivåer") { self.level = nil }
+                    BackChip(label: t("Nivåer", "Levels")) { self.level = nil }
                     board(level)
                 }
             }.padding(20)
         }
-        .gamePage("Husk-spillet")
+        .gamePage(t("Husk-spillet", "Memory game"))
         .onChange(of: won) { _, w in
             if w, players == 1, let level { store.unlockAchievement("husk-\(level.rawValue)") }
         }
@@ -55,10 +55,10 @@ struct MemoryGame: View {
 
     private func board(_ l: Level) -> some View {
         VStack(spacing: 12) {
-            Text(players == 1 ? "Trekk: \(moves)" : "S1: \(a) – S2: \(b)").font(.headline)
-            if players == 2 && !won { Text("Tur: Spiller \(current) \(current == 1 ? "🔵" : "🔴")").font(.subheadline.weight(.bold)).foregroundStyle(Theme.alpine) }
+            Text(players == 1 ? t("Trekk: \(moves)", "Moves: \(moves)") : t("S1: \(a) – S2: \(b)", "P1: \(a) – P2: \(b)")).font(.headline)
+            if players == 2 && !won { Text(t("Tur: Spiller \(current)", "Turn: Player \(current)") + (current == 1 ? " 🔵" : " 🔴")).font(.subheadline.weight(.bold)).foregroundStyle(Theme.alpine) }
             if won {
-                Text(players == 1 ? "🎉 Du klarte det på \(moves) trekk!" : "\(winnerText(a, b)) \(a)–\(b)")
+                Text(players == 1 ? t("🎉 Du klarte det på \(moves) trekk!", "🎉 You did it in \(moves) moves!") : "\(winnerText(a, b)) \(a)–\(b)")
                     .font(.headline).frame(maxWidth: .infinity).padding(12)
                     .background(Theme.sign.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
@@ -77,7 +77,7 @@ struct MemoryGame: View {
                     .animation(.spring(duration: 0.35), value: show)
                 }
             }
-            Button(won ? "🔁 Spill igjen" : "🔀 Stokk om på nytt") { start(l) }.buttonStyle(SignButtonStyle())
+            Button(won ? t("🔁 Spill igjen", "🔁 Play again") : t("🔀 Stokk om på nytt", "🔀 Shuffle again")) { start(l) }.buttonStyle(SignButtonStyle())
         }
         .foregroundStyle(Theme.ink).padding(16).signCard()
     }
@@ -125,15 +125,15 @@ struct ReactionGame: View {
         ScrollView {
             VStack(spacing: 14) {
                 if players == nil {
-                    ModePickerView(emoji: "⚡", title: "Reaksjonstest",
-                                   desc: "Trykk så fort du kan når skjermen blir grønn – men ikke for tidlig! To spillere: hvem er raskest?") { players = $0 }
+                    ModePickerView(emoji: "⚡", title: t("Reaksjonstest", "Reaction test"),
+                                   desc: t("Trykk så fort du kan når skjermen blir grønn – men ikke for tidlig! To spillere: hvem er raskest?", "Tap as fast as you can when the screen turns green – but not too early! Two players: who is fastest?")) { players = $0 }
                 } else {
-                    BackChip(label: "Antall spillere") { timer?.cancel(); phase = .ready; players = nil }
+                    BackChip(label: t("Antall spillere", "Number of players")) { timer?.cancel(); phase = .ready; players = nil }
                     if players == 1 { single } else { duel }
                 }
             }.padding(20)
         }
-        .gamePage("Reaksjonstest")
+        .gamePage(t("Reaksjonstest", "Reaction test"))
         .onDisappear { timer?.cancel() }
         .sensoryFeedback(.impact, trigger: phase)
     }
@@ -141,9 +141,9 @@ struct ReactionGame: View {
     private var zoneColor: Color { phase == .go ? Theme.good : phase == .waiting ? Theme.bad : Theme.alpineDeep }
     private var label: String {
         switch phase {
-        case .ready: "Trykk «Start»"
-        case .waiting: "Vent … 🚦"
-        case .go: "TRYKK NÅ! ⚡"
+        case .ready: t("Trykk «Start»", "Tap “Start”")
+        case .waiting: t("Vent … 🚦", "Wait … 🚦")
+        case .go: t("TRYKK NÅ! ⚡", "TAP NOW! ⚡")
         case .done: result
         }
     }
@@ -156,9 +156,9 @@ struct ReactionGame: View {
                     .background(zoneColor, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.outline, lineWidth: 2))
             }.buttonStyle(.plain).disabled(phase == .ready || phase == .done)
-            if let best { Text("Beste tid: \(best) ms").font(.headline).foregroundStyle(Theme.ink) }
+            if let best { Text(t("Beste tid: \(best) ms", "Best time: \(best) ms")).font(.headline).foregroundStyle(Theme.ink) }
             if phase == .ready || phase == .done {
-                Button(phase == .done ? "🔁 En gang til" : "Start") { arm() }.buttonStyle(SignButtonStyle())
+                Button(phase == .done ? t("🔁 En gang til", "🔁 One more time") : "Start") { arm() }.buttonStyle(SignButtonStyle())
             }
         }
     }
@@ -171,14 +171,14 @@ struct ReactionGame: View {
             }
             Text(phase == .done ? result : label).font(.headline).foregroundStyle(Theme.ink).frame(minHeight: 28)
             if phase == .ready || phase == .done {
-                Button(phase == .done ? "🔁 En gang til" : "Start duell") { arm() }.buttonStyle(SignButtonStyle())
+                Button(phase == .done ? t("🔁 En gang til", "🔁 One more time") : t("Start duell", "Start duel")) { arm() }.buttonStyle(SignButtonStyle())
             }
         }
     }
 
     private func half(_ p: Int) -> some View {
         Button { tap(p) } label: {
-            Text("Spiller \(p) 👆").font(.title2.weight(.heavy)).foregroundStyle(.white)
+            Text(t("Spiller \(p) 👆", "Player \(p) 👆")).font(.title2.weight(.heavy)).foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 150)
                 .background(zoneColor, in: RoundedRectangle(cornerRadius: Theme.radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: Theme.radius, style: .continuous).strokeBorder(Theme.outline, lineWidth: 2))
@@ -198,14 +198,14 @@ struct ReactionGame: View {
     private func tap(_ p: Int) {
         if phase == .waiting {
             timer?.cancel(); phase = .done
-            result = players == 2 ? "For tidlig! 🏆 Spiller \(p == 1 ? 2 : 1) vinner!" : "For tidlig! Vent på grønt. 🚦"
+            result = players == 2 ? t("For tidlig! 🏆 Spiller \(p == 1 ? 2 : 1) vinner!", "Too early! 🏆 Player \(p == 1 ? 2 : 1) wins!") : t("For tidlig! Vent på grønt. 🚦", "Too early! Wait for green. 🚦")
         } else if phase == .go {
             if players == 1 {
                 let ms = Int(Date().timeIntervalSince(goTime) * 1000)
                 result = "\(ms) ms ⚡"
                 best = min(best ?? ms, ms)
                 store.unlockAchievement("reaksjon")
-            } else { result = "🏆 Spiller \(p) vant!" }
+            } else { result = t("🏆 Spiller \(p) vant!", "🏆 Player \(p) wins!") }
             phase = .done
         }
     }
@@ -216,24 +216,24 @@ struct ReactionGame: View {
 struct DistanceGame: View {
     @Environment(GameStore.self) private var store
     private struct Q { let q: String; let answer: Double; let unit: String }
-    private static let pool: [Q] = [
-        Q(q: "Hvor høyt er Alpenes høyeste fjell, Mont Blanc?", answer: 4808, unit: "m"),
-        Q(q: "Hvor høyt er Eiffeltårnet i Paris?", answer: 330, unit: "m"),
-        Q(q: "Hvor lang er togtunnelen gjennom Gotthard i Sveits?", answer: 57, unit: "km"),
-        Q(q: "Hvor mange øyer har Danmark omtrent?", answer: 400, unit: "stk"),
-        Q(q: "Hvor høyt er Danmarks høyeste punkt?", answer: 171, unit: "m"),
-        Q(q: "Hvor mange land er medlemmer i EU?", answer: 27, unit: "stk"),
-        Q(q: "Hvor lang er Gardasjøen fra nord til sør?", answer: 52, unit: "km"),
-        Q(q: "Hvor gammelt er Colosseum i Roma omtrent?", answer: 1950, unit: "år"),
-        Q(q: "Hvor høyt er Sveits sitt berømte fjell Matterhorn?", answer: 4478, unit: "m"),
-        Q(q: "Hvor mange innbyggere bor det i Luxembourg (hele landet)?", answer: 660000, unit: "stk"),
-        Q(q: "Hvor gammelt er tårnet i Pisa omtrent?", answer: 850, unit: "år"),
-        Q(q: "Hvor mange offisielle språk har Sveits?", answer: 4, unit: "stk"),
-        Q(q: "Hvor lang er Norges lengste veitunnel (Lærdalstunnelen)?", answer: 24, unit: "km"),
-        Q(q: "Hvor mange kilometer i timen er fartsgrensen på mange norske motorveier?", answer: 110, unit: "km/t"),
-        Q(q: "Hvor dyp er Gardasjøen på det dypeste?", answer: 346, unit: "m"),
-        Q(q: "Hvor mange land i Europa bruker euro?", answer: 20, unit: "stk"),
-    ]
+    private static var pool: [Q] { [
+        Q(q: t("Hvor høyt er Alpenes høyeste fjell, Mont Blanc?", "How high is Mont Blanc, the highest mountain in the Alps?"), answer: 4808, unit: "m"),
+        Q(q: t("Hvor høyt er Eiffeltårnet i Paris?", "How tall is the Eiffel Tower in Paris?"), answer: 330, unit: "m"),
+        Q(q: t("Hvor lang er togtunnelen gjennom Gotthard i Sveits?", "How long is the Gotthard train tunnel in Switzerland?"), answer: 57, unit: "km"),
+        Q(q: t("Hvor mange øyer har Danmark omtrent?", "About how many islands does Denmark have?"), answer: 400, unit: t("stk", "islands")),
+        Q(q: t("Hvor høyt er Danmarks høyeste punkt?", "How high is the highest point in Denmark?"), answer: 171, unit: "m"),
+        Q(q: t("Hvor mange land er medlemmer i EU?", "How many countries are members of the EU?"), answer: 27, unit: t("stk", "countries")),
+        Q(q: t("Hvor lang er Gardasjøen fra nord til sør?", "How long is Lake Garda from north to south?"), answer: 52, unit: "km"),
+        Q(q: t("Hvor gammelt er Colosseum i Roma omtrent?", "About how old is the Colosseum in Rome?"), answer: 1950, unit: t("år", "years")),
+        Q(q: t("Hvor høyt er Sveits sitt berømte fjell Matterhorn?", "How high is the Matterhorn, Switzerland's famous mountain?"), answer: 4478, unit: "m"),
+        Q(q: t("Hvor mange innbyggere bor det i Luxembourg (hele landet)?", "How many people live in Luxembourg (the whole country)?"), answer: 660000, unit: t("stk", "people")),
+        Q(q: t("Hvor gammelt er tårnet i Pisa omtrent?", "About how old is the Leaning Tower of Pisa?"), answer: 850, unit: t("år", "years")),
+        Q(q: t("Hvor mange offisielle språk har Sveits?", "How many official languages does Switzerland have?"), answer: 4, unit: t("stk", "languages")),
+        Q(q: t("Hvor lang er Norges lengste veitunnel (Lærdalstunnelen)?", "How long is Norway's longest road tunnel (the Lærdal Tunnel)?"), answer: 24, unit: "km"),
+        Q(q: t("Hvor mange kilometer i timen er fartsgrensen på mange norske motorveier?", "What is the speed limit on many Norwegian motorways, in km per hour?"), answer: 110, unit: t("km/t", "km/h")),
+        Q(q: t("Hvor dyp er Gardasjøen på det dypeste?", "How deep is Lake Garda at its deepest point?"), answer: 346, unit: "m"),
+        Q(q: t("Hvor mange land i Europa bruker euro?", "How many countries in Europe use the euro?"), answer: 20, unit: t("stk", "countries")),
+    ] }
     @State private var players: Int?
     @State private var list: [Q] = []
     @State private var idx = 0
@@ -246,62 +246,67 @@ struct DistanceGame: View {
     @FocusState private var focused: Bool
 
     private var last: Bool { idx == list.count - 1 }
-    private func fmt(_ v: Double) -> String { v.formatted(.number.locale(Locale(identifier: "nb_NO")).precision(.fractionLength(0...2))) }
-    private func num(_ s: String) -> Double { Double(s.replacingOccurrences(of: ",", with: ".")) ?? 0 }
+    private func fmt(_ v: Double) -> String { v.formatted(.number.locale(Lang.locale).precision(.fractionLength(0...2))) }
+    // English uses "," as thousands separator (4,808); Norwegian uses "," as decimal comma.
+    private func num(_ s: String) -> Double {
+        let cleaned = s.replacingOccurrences(of: " ", with: "")
+        return Double(Lang.isEnglish ? cleaned.replacingOccurrences(of: ",", with: "") : cleaned.replacingOccurrences(of: ",", with: ".")) ?? 0
+    }
     private func closeness(_ g: Double, _ ans: Double) -> String {
         let off = abs(g - ans) / ans
-        return off <= 0.1 ? "Kjempenære! 🎯" : off <= 0.3 ? "Ganske nære! 👍" : off <= 0.6 ? "Litt bom 😅" : "Langt unna 🙈"
+        return off <= 0.1 ? t("Kjempenære! 🎯", "Super close! 🎯") : off <= 0.3 ? t("Ganske nære! 👍", "Pretty close! 👍") : off <= 0.6 ? t("Litt bom 😅", "A bit off 😅") : t("Langt unna 🙈", "Way off 🙈")
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
                 if players == nil {
-                    ModePickerView(emoji: "📏", title: "Gjett avstanden",
-                                   desc: "Gjett tallet! Alene ser du hvor nære du var. To spillere: den som er nærmest vinner runden.") { start($0) }
+                    ModePickerView(emoji: "📏", title: t("Gjett avstanden", "Guess the distance"),
+                                   desc: t("Gjett tallet! Alene ser du hvor nære du var. To spillere: den som er nærmest vinner runden.", "Guess the number! Solo: see how close you got. Two players: the closest one wins the round.")) { start($0) }
                 } else if idx < list.count {
-                    BackChip(label: "Antall spillere") { players = nil }
+                    BackChip(label: t("Antall spillere", "Number of players")) { players = nil }
                     card(list[idx])
                 }
             }.padding(20)
         }
-        .gamePage("Gjett avstanden")
+        .gamePage(t("Gjett avstanden", "Guess the distance"))
         .scrollDismissesKeyboard(.interactively)
     }
 
     private func card(_ q: Q) -> some View {
         VStack(spacing: 14) {
             HStack {
-                Text("Spørsmål \(idx + 1)/\(list.count)")
+                Text(t("Spørsmål \(idx + 1)/\(list.count)", "Question \(idx + 1)/\(list.count)"))
                 Spacer()
-                if players == 2 { Text("S1: \(a) – S2: \(b)").fontWeight(.heavy) }
+                if players == 2 { Text(t("S1: \(a) – S2: \(b)", "P1: \(a) – P2: \(b)")).fontWeight(.heavy) }
             }.font(.subheadline).foregroundStyle(Theme.muted)
             Text(q.q).font(.title3.weight(.bold)).multilineTextAlignment(.center)
             if !revealed {
                 if players == 1 {
-                    field($g1, "Ditt tall (\(q.unit))")
-                    Button("Se svaret") { revealOne() }.buttonStyle(SignButtonStyle()).disabled(g1.isEmpty).opacity(g1.isEmpty ? 0.5 : 1)
+                    field($g1, t("Ditt tall (\(q.unit))", "Your number (\(q.unit))"))
+                    Button(t("Se svaret", "Show answer")) { revealOne() }.buttonStyle(SignButtonStyle()).disabled(g1.isEmpty).opacity(g1.isEmpty ? 0.5 : 1)
                 } else if !secondTurn {
-                    Text("Spiller 1 gjetter (spiller 2 ser bort! 🙈)").font(.subheadline).foregroundStyle(Theme.muted)
-                    field($g1, "Spiller 1 (\(q.unit))")
-                    Button("Klar → spiller 2") { secondTurn = true; g2 = ""; focused = true }.buttonStyle(SignButtonStyle()).disabled(g1.isEmpty).opacity(g1.isEmpty ? 0.5 : 1)
+                    Text(t("Spiller 1 gjetter (spiller 2 ser bort! 🙈)", "Player 1 guesses (player 2, look away! 🙈)")).font(.subheadline).foregroundStyle(Theme.muted)
+                    field($g1, t("Spiller 1 (\(q.unit))", "Player 1 (\(q.unit))"))
+                    Button(t("Klar → spiller 2", "Ready → player 2")) { secondTurn = true; g2 = ""; focused = true }.buttonStyle(SignButtonStyle()).disabled(g1.isEmpty).opacity(g1.isEmpty ? 0.5 : 1)
                 } else {
-                    Text("Spiller 2 gjetter nå! 👀").font(.subheadline).foregroundStyle(Theme.muted)
-                    field($g2, "Spiller 2 (\(q.unit))")
-                    Button("Se svaret") { revealTwo(q) }.buttonStyle(SignButtonStyle()).disabled(g2.isEmpty).opacity(g2.isEmpty ? 0.5 : 1)
+                    Text(t("Spiller 2 gjetter nå! 👀", "Player 2, your turn to guess! 👀")).font(.subheadline).foregroundStyle(Theme.muted)
+                    field($g2, t("Spiller 2 (\(q.unit))", "Player 2 (\(q.unit))"))
+                    Button(t("Se svaret", "Show answer")) { revealTwo(q) }.buttonStyle(SignButtonStyle()).disabled(g2.isEmpty).opacity(g2.isEmpty ? 0.5 : 1)
                 }
             } else {
-                FactBox(text: Text("Riktig svar: **\(fmt(q.answer)) \(q.unit)**\n") + result(q))
-                Button(last ? "🔁 Spill igjen" : "Neste →") { next() }.buttonStyle(SignButtonStyle())
+                FactBox(text: Text(LocalizedStringKey(t("Riktig svar: **\(fmt(q.answer)) \(q.unit)**\n", "Right answer: **\(fmt(q.answer)) \(q.unit)**\n"))) + result(q))
+                Button(last ? t("🔁 Spill igjen", "🔁 Play again") : t("Neste →", "Next →")) { next() }.buttonStyle(SignButtonStyle())
             }
         }
         .foregroundStyle(Theme.ink).padding(18).signCard()
     }
 
     private func result(_ q: Q) -> Text {
-        if players == 1 { return Text("Du gjettet \(fmt(num(g1))) – \(closeness(num(g1), q.answer))") }
+        if players == 1 { return Text(t("Du gjettet \(fmt(num(g1))) – \(closeness(num(g1), q.answer))", "You guessed \(fmt(num(g1))) – \(closeness(num(g1), q.answer))")) }
         let d1 = abs(num(g1) - q.answer), d2 = abs(num(g2) - q.answer)
-        return Text("Spiller 1: \(fmt(num(g1))) · Spiller 2: \(fmt(num(g2)))\n\(d1 < d2 ? "🏆 Spiller 1 var nærmest!" : d2 < d1 ? "🏆 Spiller 2 var nærmest!" : "Like nære – uavgjort!")")
+        let verdict = d1 < d2 ? t("🏆 Spiller 1 var nærmest!", "🏆 Player 1 was closest!") : d2 < d1 ? t("🏆 Spiller 2 var nærmest!", "🏆 Player 2 was closest!") : t("Like nære – uavgjort!", "Just as close – it's a tie!")
+        return Text(t("Spiller 1: \(fmt(num(g1))) · Spiller 2: \(fmt(num(g2)))", "Player 1: \(fmt(num(g1))) · Player 2: \(fmt(num(g2)))") + "\n" + verdict)
     }
 
     private func field(_ text: Binding<String>, _ prompt: String) -> some View {
@@ -331,7 +336,18 @@ struct DistanceGame: View {
 struct AnagramGame: View {
     @Environment(GameStore.self) private var store
     private struct W { let word: String; let hint: String }
-    private static let pool: [W] = [
+    private static var pool: [W] { Lang.isEnglish ? poolEn : poolNo }
+    private static let poolEn: [W] = [
+        W(word: "PASSPORT", hint: "You need it to cross borders"), W(word: "MOOSE", hint: "King of the forest"),
+        W(word: "PIZZA", hint: "Italian dish with cheese and tomato"), W(word: "FERRY", hint: "Carries the car across water"),
+        W(word: "ALPS", hint: "High mountains you drive through"), W(word: "CHOCOLATE", hint: "Switzerland is world-famous for this"),
+        W(word: "TUNNEL", hint: "A road through a mountain"), W(word: "WAFFLES", hint: "Belgium is famous for these"),
+        W(word: "GELATO", hint: "Italian ice cream"), W(word: "AUTOBAHN", hint: "German motorway with no speed limit in some places"),
+        W(word: "COPENHAGEN", hint: "The capital of Denmark"), W(word: "WINDMILL", hint: "Makes power from the wind"),
+        W(word: "BAGUETTE", hint: "Long French bread"), W(word: "MATTERHORN", hint: "Famous pointy mountain in Switzerland"),
+        W(word: "CROISSANT", hint: "Flaky French pastry"), W(word: "EIFFEL", hint: "Famous iron tower in Paris"),
+    ]
+    private static let poolNo: [W] = [
         W(word: "GARDASJØEN", hint: "Målet for hele turen"), W(word: "ELG", hint: "Skogens konge"),
         W(word: "PIZZA", hint: "Italiensk rett med ost og tomat"), W(word: "FERJE", hint: "Frakter bilen over vann"),
         W(word: "ALPENE", hint: "Høye fjell dere kjører gjennom"), W(word: "SJOKOLADE", hint: "Sveits er verdenskjent for dette"),
@@ -359,15 +375,15 @@ struct AnagramGame: View {
         ScrollView {
             VStack(spacing: 14) {
                 if players == nil {
-                    ModePickerView(emoji: "🔀", title: "Vri på ordet",
-                                   desc: "Bokstavene er stokket – hva blir ordet? Alene, eller to spillere som bytter på (flest riktige vinner).") { start($0) }
+                    ModePickerView(emoji: "🔀", title: t("Vri på ordet", "Word scramble"),
+                                   desc: t("Bokstavene er stokket – hva blir ordet? Alene, eller to spillere som bytter på (flest riktige vinner).", "The letters are mixed up – what's the word? Solo, or two players taking turns (most right wins).")) { start($0) }
                 } else if idx < list.count {
-                    BackChip(label: "Antall spillere") { players = nil }
+                    BackChip(label: t("Antall spillere", "Number of players")) { players = nil }
                     card(list[idx])
                 }
             }.padding(20)
         }
-        .gamePage("Vri på ordet")
+        .gamePage(t("Vri på ordet", "Word scramble"))
         .scrollDismissesKeyboard(.interactively)
         .sensoryFeedback(.success, trigger: solved)
     }
@@ -375,27 +391,27 @@ struct AnagramGame: View {
     private func card(_ w: W) -> some View {
         VStack(spacing: 14) {
             HStack {
-                Text("Ord \(idx + 1)/\(list.count)")
+                Text(t("Ord \(idx + 1)/\(list.count)", "Word \(idx + 1)/\(list.count)"))
                 Spacer()
-                if players == 2 { Text("S1: \(a) – S2: \(b)").fontWeight(.heavy) }
+                if players == 2 { Text(t("S1: \(a) – S2: \(b)", "P1: \(a) – P2: \(b)")).fontWeight(.heavy) }
             }.font(.subheadline).foregroundStyle(Theme.muted)
-            if players == 2 { Text("Tur: Spiller \(activePlayer)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.alpine) }
+            if players == 2 { Text(t("Tur: Spiller \(activePlayer)", "Turn: Player \(activePlayer)")).font(.subheadline.weight(.bold)).foregroundStyle(Theme.alpine) }
             Text(scrambled).font(.system(size: 34, weight: .heavy, design: .rounded)).tracking(3)
                 .multilineTextAlignment(.center).minimumScaleFactor(0.5).padding(.vertical, 8)
-            Text("💡 Hint: \(w.hint)").font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+            Text("💡 " + t("Hint", "Clue") + ": \(w.hint)").font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             if !solved && !shown {
-                TextField("Skriv ordet …", text: $guess).textInputAutocapitalization(.characters).autocorrectionDisabled()
+                TextField(t("Skriv ordet …", "Type the word …"), text: $guess).textInputAutocapitalization(.characters).autocorrectionDisabled()
                     .focused($focused).submitLabel(.done).onSubmit { check(w) }
                     .padding(14).background(Theme.canvas, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Theme.outline, lineWidth: 2))
                 HStack(spacing: 10) {
-                    Button("Sjekk") { check(w) }.buttonStyle(SignButtonStyle()).disabled(guess.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button("Vis svar") { shown = true; focused = false }.buttonStyle(SignButtonStyle(tint: Theme.sign, foreground: Theme.alpineDeep))
+                    Button(t("Sjekk", "Check")) { check(w) }.buttonStyle(SignButtonStyle()).disabled(guess.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(t("Vis svar", "Show answer")) { shown = true; focused = false }.buttonStyle(SignButtonStyle(tint: Theme.sign, foreground: Theme.alpineDeep))
                 }
             } else {
-                FactBox(text: Text(solved ? "✅ Riktig! " : "💡 Svaret var: ") + Text(w.word).bold())
+                FactBox(text: Text(solved ? t("✅ Riktig! ", "✅ Correct! ") : t("💡 Svaret var: ", "💡 The answer was: ")) + Text(w.word).bold())
                 if players == 2 && last { Text(winnerText(a, b)).font(.headline) }
-                Button(last ? "🔁 Nye ord" : "Neste ord →") { next() }.buttonStyle(SignButtonStyle())
+                Button(last ? t("🔁 Nye ord", "🔁 New words") : t("Neste ord →", "Next word →")) { next() }.buttonStyle(SignButtonStyle())
             }
         }
         .foregroundStyle(Theme.ink).padding(18).signCard()
@@ -431,7 +447,14 @@ struct AnagramGame: View {
 struct WordSearchGame: View {
     @Environment(GameStore.self) private var store
     private static let size = 10
-    private static let pool = ["PIZZA", "ALPENE", "FERJE", "FJELL", "ELG", "OST", "TUNNEL", "VAFLER",
+    private static var pool: [String] { Lang.isEnglish ? poolEn : poolNo }
+    // English words: A–Z only, max 10 letters (grid size).
+    private static let poolEn = ["PIZZA", "ALPS", "FERRY", "MOUNTAIN", "MOOSE", "CHEESE", "TUNNEL", "WAFFLES",
+                                 "ITALY", "NORWAY", "DENMARK", "GERMANY", "HOLIDAY", "CAMPER", "CHOCOLATE",
+                                 "LAKE", "MOTORWAY", "SUMMER", "MAP", "PASSPORT", "BRIDGE", "GELATO",
+                                 "FLAG", "BINGO", "CABIN", "PASTA", "WINDMILL", "BACKPACK",
+                                 "PILLOW", "TRIP", "SPEED", "BORDER", "EURO", "SUITCASE"]
+    private static let poolNo = ["PIZZA", "ALPENE", "FERJE", "FJELL", "ELG", "OST", "TUNNEL", "VAFLER",
                                "SVEITS", "ITALIA", "NORGE", "DANMARK", "TYSKLAND", "FERIE", "BOBIL",
                                "SJOKOLADE", "GARDASJØEN", "MOTORVEI", "SOMMER", "KART", "PASS", "BRO",
                                "GELATO", "FLAGG", "BINGO", "KABIN", "PASTA", "VINDMØLLE",
@@ -449,7 +472,7 @@ struct WordSearchGame: View {
         ScrollView {
             VStack(spacing: 14) {
                 VStack(spacing: 12) {
-                    Text("Trykk på første og siste bokstav i et ord. Ordene ligger bortover, nedover og på skrå. Funnet \(found.count)/\(words.count).")
+                    Text(t("Trykk på første og siste bokstav i et ord. Ordene ligger bortover, nedover og på skrå. Funnet \(found.count)/\(words.count).", "Tap the first and last letter of a word. Words go across, down and diagonally. Found \(found.count)/\(words.count)."))
                         .font(.subheadline).foregroundStyle(Theme.muted)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: Self.size), spacing: 3) {
                         ForEach(0..<(Self.size * Self.size), id: \.self) { i in
@@ -467,15 +490,15 @@ struct WordSearchGame: View {
                     }
                     FlowWords(words: words, found: found)
                     if done {
-                        Text("🎉 Alle ordene funnet! +4 ⭐").font(.headline).frame(maxWidth: .infinity).padding(12)
+                        Text(t("🎉 Alle ordene funnet! +4 ⭐", "🎉 You found all the words! +4 ⭐")).font(.headline).frame(maxWidth: .infinity).padding(12)
                             .background(Theme.sign.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
-                    Button("🔀 Nytt brett") { newBoard() }.buttonStyle(SignButtonStyle())
+                    Button(t("🔀 Nytt brett", "🔀 New board")) { newBoard() }.buttonStyle(SignButtonStyle())
                 }
                 .foregroundStyle(Theme.ink).padding(16).signCard()
             }.padding(20)
         }
-        .gamePage("Ordsøk")
+        .gamePage(t("Ordsøk", "Word search"))
         .onAppear { if grid.isEmpty { newBoard() } }
         .sensoryFeedback(.success, trigger: found.count)
     }
@@ -499,7 +522,7 @@ struct WordSearchGame: View {
                 placed.append(w); break
             }
         }
-        let alphabet = Array("ABCDEFGHIJKLMNOPRSTUVÆØÅ")
+        let alphabet = Array(Lang.isEnglish ? "ABCDEFGHIJKLMNOPQRSTUVWXYZ" : "ABCDEFGHIJKLMNOPRSTUVÆØÅ")
         for r in 0..<n { for c in 0..<n where g[r][c] == " " { g[r][c] = alphabet.randomElement()! } }
         grid = g; words = placed; found = []; foundCells = []; sel = nil
     }
@@ -551,15 +574,15 @@ struct RouteOrderGame: View {
         ScrollView {
             VStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Trykk landene i riktig rekkefølge – slik dere kjører fra \(store.activeTrip.from.name) til \(store.activeTrip.to.name)!")
+                    Text(t("Trykk landene i riktig rekkefølge – slik dere kjører fra \(store.activeTrip.from.name) til \(store.activeTrip.to.name)!", "Tap the countries in the right order – the way you travel from \(store.activeTrip.from.name) to \(store.activeTrip.to.name)!"))
                         .font(.subheadline).foregroundStyle(Theme.muted)
                     Text("🏁" + placed.compactMap { id in order.first { $0.id == id }.map { " → " + $0.flag } }.joined() + (done ? " → 🏖️" : " → ?"))
                         .font(.title3).padding(12).frame(maxWidth: .infinity, alignment: .leading)
                         .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     if done {
-                        Text("🎉 Helt riktig rute! Du kan reisen! +4 ⭐").font(.headline).frame(maxWidth: .infinity).padding(12)
+                        Text(t("🎉 Helt riktig rute! Du kan reisen! +4 ⭐", "🎉 Perfect route! You know the trip! +4 ⭐")).font(.headline).frame(maxWidth: .infinity).padding(12)
                             .background(Theme.sign.opacity(0.35), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        Button("🔁 Prøv igjen") { restart() }.buttonStyle(SignButtonStyle())
+                        Button(t("🔁 Prøv igjen", "🔁 Try again")) { restart() }.buttonStyle(SignButtonStyle())
                     } else {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                             ForEach(pool) { c in
@@ -582,7 +605,7 @@ struct RouteOrderGame: View {
                 .foregroundStyle(Theme.ink).padding(16).signCard()
             }.padding(20)
         }
-        .gamePage("Reiseruta")
+        .gamePage(t("Reiseruta", "The route"))
         .onAppear { if pool.isEmpty { pool = order.shuffled() } }
         .sensoryFeedback(.success, trigger: done)
         .sensoryFeedback(.error, trigger: wrongId)

@@ -65,8 +65,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no.reisemester.app.AgeStepper
 import no.reisemester.app.core.FamilyMember
+import no.reisemester.app.core.Lang
 import no.reisemester.app.core.Standing
 import no.reisemester.app.core.avatarChoices
+import no.reisemester.app.core.t
 import no.reisemester.app.ui.AvatarBubble
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.MascotView
@@ -75,7 +77,6 @@ import no.reisemester.app.ui.Sheet
 import no.reisemester.app.ui.Theme
 import no.reisemester.app.ui.signCard
 import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.max
 
 // MARK: - Who plays
@@ -89,7 +90,7 @@ fun WhoPlaysSheet(onDismiss: () -> Unit) {
     val palette = Theme.palette
     val outline = Theme.outline
 
-    Sheet(title = "Hvem spiller?", onDismiss = onDismiss, confirmLabel = "Ferdig") {
+    Sheet(title = t("Hvem spiller?", "Who's playing?"), onDismiss = onDismiss, confirmLabel = t("Ferdig", "Done")) {
         LazyVerticalGrid(
             columns = GridCells.Adaptive(100.dp),
             modifier = Modifier.fillMaxSize(),
@@ -98,7 +99,7 @@ fun WhoPlaysSheet(onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Hvem spiller nå? Stjernene du tjener teller på ditt lag.",
+                Text(t("Hvem spiller nå? Stjernene du tjener teller på ditt lag.", "Who's playing now? The stars you earn count for your team."),
                     fontSize = 15.sp, color = Theme.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp))
             }
             itemsIndexed(store.members, key = { _, m -> m.id }) { i, m ->
@@ -118,17 +119,17 @@ fun WhoPlaysSheet(onDismiss: () -> Unit) {
                     ) {
                         AvatarBubble(m.avatar, size = 68.dp, tint = palette[i % palette.size])
                         Text(m.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(if (m.isAdult) "Voksen" else "${m.age} år", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
+                        Text(if (m.isAdult) t("Voksen", "Grown-up") else t("${m.age} år", "${m.age} yrs"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(
-                            text = { Text("Rediger") },
+                            text = { Text(t("Rediger", "Edit")) },
                             leadingIcon = { Icon(Icons.Filled.Edit, null) },
                             onClick = { menu = false; editing = m },
                         )
                         if (store.members.size > 1) {
                             DropdownMenuItem(
-                                text = { Text("Slett", color = Theme.bad) },
+                                text = { Text(t("Slett", "Delete"), color = Theme.bad) },
                                 leadingIcon = { Icon(Icons.Filled.Delete, null, tint = Theme.bad) },
                                 onClick = { menu = false; store.deleteMember(m.id) },
                             )
@@ -153,11 +154,11 @@ fun WhoPlaysSheet(onDismiss: () -> Unit) {
                             },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Add, null, tint = Theme.alpine, modifier = Modifier.size(32.dp)) }
-                    Text("Ny spiller", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                    Text(t("Ny spiller", "New player"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
                 }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Hold inne på en spiller for å endre eller slette.", fontSize = 12.sp, color = Theme.muted,
+                Text(t("Hold inne på en spiller for å endre eller slette.", "Press and hold a player to edit or delete."), fontSize = 12.sp, color = Theme.muted,
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -178,10 +179,10 @@ fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
     val valid = name.trim().isNotEmpty()
 
     Sheet(
-        title = if (member == null) "Ny spiller" else "Rediger",
+        title = if (member == null) t("Ny spiller", "New player") else t("Rediger", "Edit"),
         onDismiss = onDismiss,
-        cancelLabel = "Avbryt",
-        confirmLabel = "Lagre",
+        cancelLabel = t("Avbryt", "Cancel"),
+        confirmLabel = t("Lagre", "Save"),
         confirmEnabled = valid,
         onConfirm = {
             val n = name.trim()
@@ -196,17 +197,17 @@ fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            FamilySectionHeader("Navn")
+            FamilySectionHeader(t("Navn", "Name"))
             OutlinedTextField(
                 value = name, onValueChange = { name = it },
-                placeholder = { Text("Navn") },
+                placeholder = { Text(t("Navn", "Name")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                 shape = RoundedCornerShape(Theme.radius),
                 colors = parentFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            FamilySectionHeader("Figur")
+            FamilySectionHeader(t("Figur", "Character"))
             Column(Modifier.fillMaxWidth().signCard().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 avatarChoices.chunked(5).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -228,7 +229,7 @@ fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
                 AgeStepper(age, onChange = { age = it })
             }
             Text(
-                if (age >= 18) "Spiller på de voksnes lag." else "Spiller på barnas lag. Yngre spillere får litt bonuspoeng på poengtavla, så alle har like sjanse.",
+                if (age >= 18) t("Spiller på de voksnes lag.", "Plays on the grown-ups' team.") else t("Spiller på barnas lag. Yngre spillere får litt bonuspoeng på poengtavla, så alle har like sjanse.", "Plays on the kids' team. Younger players get a few bonus points on the scoreboard, so everyone has a fair chance."),
                 fontSize = 13.sp, color = Theme.muted, modifier = Modifier.padding(horizontal = 4.dp),
             )
         }
@@ -257,13 +258,13 @@ fun LeaderboardScreen() {
         return palette[i % palette.size]
     }
     val factorFormat = remember {
-        NumberFormat.getNumberInstance(Locale.forLanguageTag("nb-NO")).apply { minimumFractionDigits = 0; maximumFractionDigits = 1 }
+        NumberFormat.getNumberInstance(Lang.locale).apply { minimumFractionDigits = 0; maximumFractionDigits = 1 }
     }
 
     Page(
-        title = "Poengtavle",
+        title = t("Poengtavle", "Leaderboard"),
         actions = {
-            IconButton(onClick = { showWho = true }) { Icon(Icons.Filled.People, "Spillere", tint = Theme.alpine) }
+            IconButton(onClick = { showWho = true }) { Icon(Icons.Filled.People, t("Spillere", "Players"), tint = Theme.alpine) }
         },
     ) {
         Column(
@@ -271,7 +272,7 @@ fun LeaderboardScreen() {
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf(true to "I dag", false to "Totalt").forEachIndexed { i, (value, label) ->
+                listOf(true to t("I dag", "Today"), false to t("Totalt", "Total")).forEachIndexed { i, (value, label) ->
                     SegmentedButton(
                         selected = today == value,
                         onClick = { today = value },
@@ -301,7 +302,7 @@ fun LeaderboardScreen() {
                         AvatarBubble(r.member.avatar, size = 44.dp, tint = tint(r.member))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(r.member.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                            Text(if (r.member.isAdult) "Voksne" else "Barna", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
+                            Text(if (r.member.isAdult) t("Voksne", "Grown-ups") else t("Barna", "Kids"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -316,7 +317,7 @@ fun LeaderboardScreen() {
                 }
             }
             Text(
-                "Rettferdige poeng: under 7 år ×1,6 · 7–9 år ×1,3 · 10–12 år ×1,1. Lagene sammenlignes på snitt per spiller.",
+                t("Rettferdige poeng: under 7 år ×1,6 · 7–9 år ×1,3 · 10–12 år ×1,1. Lagene sammenlignes på snitt per spiller.", "Fair points: under 7 ×1.6 · ages 7–9 ×1.3 · ages 10–12 ×1.1. Teams are compared by average per player."),
                 fontSize = 12.sp, color = Theme.muted, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -338,14 +339,14 @@ private fun LeaderboardWinnerCard(top: Standing?, today: Boolean) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         if (top != null && top.fair > 0) {
-            Text(if (today) "🏆 Dagens vinner" else "🏆 Størst totalt", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
+            Text(if (today) t("🏆 Dagens vinner", "🏆 Today's winner") else t("🏆 Størst totalt", "🏆 Top overall"), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
             AvatarBubble(top.member.avatar, size = 84.dp, tint = Color.White)
             Text(top.member.name, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
             Text("${top.fair} ⭐", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Theme.fixedInk)
         } else {
             MascotView(size = 64.dp)
-            Text("Ingen poeng ennå", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
-            Text(if (today) "Spill noe, så dukker dagens vinner opp her!" else "Spill noe sammen for å komme i gang!",
+            Text(t("Ingen poeng ennå", "No points yet"), fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
+            Text(if (today) t("Spill noe, så dukker dagens vinner opp her!", "Play something and today's winner will show up here!") else t("Spill noe sammen for å komme i gang!", "Play something together to get started!"),
                 fontSize = 15.sp, color = Theme.fixedInk, textAlign = TextAlign.Center)
         }
     }
@@ -359,9 +360,9 @@ private fun LeaderboardTeamCard(today: Boolean) {
     if (kids.count == 0 || adults.count == 0) return
     val total = max(kids.avg + adults.avg, 1.0)
     val leader = when {
-        kids.avg == adults.avg -> "Uavgjort!"
-        kids.avg > adults.avg -> "Barna leder! 🎉"
-        else -> "De voksne leder! 💪"
+        kids.avg == adults.avg -> t("Uavgjort!", "It's a tie!")
+        kids.avg > adults.avg -> t("Barna leder! 🎉", "The kids are winning! 🎉")
+        else -> t("De voksne leder! 💪", "The grown-ups are winning! 💪")
     }
     val avgFormat = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 0 } }
     Column(
@@ -369,7 +370,7 @@ private fun LeaderboardTeamCard(today: Boolean) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("Barna mot de voksne", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink)
+        Text(t("Barna mot de voksne", "Kids vs. grown-ups"), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink)
         BoxWithConstraints(Modifier.fillMaxWidth().height(22.dp)) {
             val kidsWidth = (maxWidth * (kids.avg / total).toFloat()).coerceAtLeast(24.dp).coerceAtMost(maxWidth)
             Row(
@@ -382,12 +383,12 @@ private fun LeaderboardTeamCard(today: Boolean) {
         }
         Row(Modifier.fillMaxWidth()) {
             Column(Modifier.weight(1f)) {
-                Text("🧒 Barna", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.ink)
-                Text("${avgFormat.format(kids.avg)} ⭐ i snitt", fontSize = 12.sp, color = Theme.muted)
+                Text(t("🧒 Barna", "🧒 Kids"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.ink)
+                Text(t("${avgFormat.format(kids.avg)} ⭐ i snitt", "${avgFormat.format(kids.avg)} ⭐ average"), fontSize = 12.sp, color = Theme.muted)
             }
             Column(horizontalAlignment = Alignment.End) {
-                Text("De voksne 🧑", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.ink)
-                Text("${avgFormat.format(adults.avg)} ⭐ i snitt", fontSize = 12.sp, color = Theme.muted)
+                Text(t("De voksne 🧑", "Grown-ups 🧑"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.ink)
+                Text(t("${avgFormat.format(adults.avg)} ⭐ i snitt", "${avgFormat.format(adults.avg)} ⭐ average"), fontSize = 12.sp, color = Theme.muted)
             }
         }
         Text(leader, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.alpine)

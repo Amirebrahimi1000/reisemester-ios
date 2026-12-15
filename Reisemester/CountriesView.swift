@@ -11,7 +11,7 @@ struct CountriesView: View {
         ScrollView {
             VStack(spacing: 12) {
                 gpsCard
-                Text("Sjekk inn i hvert land dere kjører gjennom og få 3 ⭐ for hvert!")
+                Text(t("Sjekk inn i hvert land dere kjører gjennom og få 3 ⭐ for hvert!", "Check in to every country you pass through and get 3 ⭐ for each!"))
                     .font(.subheadline).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(store.routeCountries) { c in
                     let done = store.progress.countries.contains(c.id)
@@ -20,7 +20,7 @@ struct CountriesView: View {
                             Text(c.flag).font(.system(size: 40))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(c.name).font(.headline)
-                                Text("Hovedstad: \(c.capital)").font(.subheadline).foregroundStyle(Theme.muted)
+                                Text(t("Hovedstad: \(c.capital)", "Capital: \(c.capital)")).font(.subheadline).foregroundStyle(Theme.muted)
                             }
                             Spacer()
                             Image(systemName: done ? "checkmark.circle.fill" : "circle").font(.title2)
@@ -33,7 +33,7 @@ struct CountriesView: View {
             }.padding(20)
         }
         .screenBackground()
-        .navigationTitle("Grenseland")
+        .navigationTitle(t("Grenseland", "Border countries"))
         .toolbar { ToolbarItem(placement: .topBarTrailing) { StarBadge(count: store.stars) } }
         .sheet(item: $selected) { CountryDetailView(country: $0) }
         .onChange(of: fetcher.state) { _, s in handle(s) }
@@ -43,7 +43,7 @@ struct CountriesView: View {
     private var gpsCard: some View {
         VStack(spacing: 10) {
             Button { message = ""; fetcher.request() } label: {
-                Label(fetcher.state == .working ? "Finner posisjonen …" : "📍 Jeg er her nå!", systemImage: "location.fill")
+                Label(fetcher.state == .working ? t("Finner posisjonen …", "Finding your position…") : t("📍 Jeg er her nå!", "📍 I'm here now!"), systemImage: "location.fill")
             }
             .buttonStyle(SignButtonStyle()).disabled(fetcher.state == .working)
             if !message.isEmpty {
@@ -59,13 +59,13 @@ struct CountriesView: View {
                 let first = !store.progress.countries.contains(c.id)
                 store.checkIn(c.id)
                 store.unlockAchievement("gps-\(c.id)")
-                message = first ? "Velkommen til \(c.name)! \(c.flag) Du er sjekket inn." : "Du er i \(c.name) \(c.flag) – allerede sjekket inn."
+                message = first ? t("Velkommen til \(c.name)! \(c.flag) Du er sjekket inn.", "Welcome to \(c.name)! \(c.flag) You're checked in.") : t("Du er i \(c.name) \(c.flag) – allerede sjekket inn.", "You're in \(c.name) \(c.flag) – already checked in.")
                 found.toggle()
             } else {
-                message = "Du er utenfor ruta vår akkurat nå. Prøv igjen når dere har krysset en grense!"
+                message = t("Du er utenfor ruta vår akkurat nå. Prøv igjen når dere har krysset en grense!", "You're outside our route right now. Try again once you've crossed a border!")
             }
-        case .denied: message = "Posisjon er avslått. Slå på i Innstillinger, eller sjekk inn manuelt under."
-        case .failed: message = "Fant ikke posisjonen. Prøv igjen, eller sjekk inn manuelt."
+        case .denied: message = t("Posisjon er avslått. Slå på i Innstillinger, eller sjekk inn manuelt under.", "Location is turned off. Turn it on in Settings, or check in by hand below.")
+        case .failed: message = t("Fant ikke posisjonen. Prøv igjen, eller sjekk inn manuelt.", "Couldn't find your position. Try again, or check in by hand.")
         default: break
         }
     }
@@ -88,41 +88,41 @@ struct CountryDetailView: View {
                     }
                     Text(country.name).font(.system(size: 34, weight: .heavy, design: .rounded)).foregroundStyle(Theme.ink)
                     VStack(spacing: 0) {
-                        row("Hovedstad", country.capital, "building.columns.fill")
-                        row("Språk", country.language, "character.bubble.fill")
-                        row("Valuta", country.currency, "eurosign.circle.fill")
-                        row("Spis", country.eat, "fork.knife")
-                        row("Skilt", country.plate, "car.fill")
+                        row(t("Hovedstad", "Capital"), country.capital, "building.columns.fill")
+                        row(t("Språk", "Language"), country.language, "character.bubble.fill")
+                        row(t("Valuta", "Currency"), country.currency, "eurosign.circle.fill")
+                        row(t("Spis", "Eat"), country.eat, "fork.knife")
+                        row(t("Skilt", "Number plate"), country.plate, "car.fill")
                     }.signCard()
                     VStack(spacing: 6) {
                         Text(country.hello).font(.system(size: 34, weight: .heavy, design: .rounded)).foregroundStyle(Theme.alpine)
                         Text(country.helloTip).font(.subheadline).foregroundStyle(Theme.muted)
                     }.frame(maxWidth: .infinity).padding(16).signCard()
-                    Button { Speaker.greet(country) } label: { Label("Hør hilsenen", systemImage: "speaker.wave.2.fill") }
+                    Button { Speaker.greet(country) } label: { Label(t("Hør hilsenen", "Hear the greeting"), systemImage: "speaker.wave.2.fill") }
                         .buttonStyle(SignButtonStyle(tint: Theme.sign, foreground: Theme.alpineDeep))
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Her ligger \(country.name) i Europa").font(.headline)
+                        Text(t("Her ligger \(country.name) i Europa", "This is where \(country.name) is in Europe")).font(.headline)
                         CountryMapView(id: country.id, routeIds: store.activeTrip.countryIds)
                             .frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                        Text("Landets form").font(.headline)
+                        Text(t("Landets form", "The country's shape")).font(.headline)
                         SilhouetteView(id: country.id).frame(height: 120).frame(maxWidth: .infinity)
                     }
                     .foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(16).signCard()
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Visste du at …").font(.headline)
+                        Text(t("Visste du at …", "Did you know…")).font(.headline)
                         Text(country.facts[factIndex % max(country.facts.count, 1)]).font(.body).id(factIndex)
                             .transition(.opacity)
-                        Button("Nytt fakta") { withAnimation { factIndex += 1 } }
+                        Button(t("Nytt fakta", "New fact")) { withAnimation { factIndex += 1 } }
                             .buttonStyle(SignButtonStyle(tint: Theme.sign, foreground: Theme.alpineDeep))
                     }
                     .foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(16).signCard()
-                    Button(done ? "Du har sjekket inn ✓" : "Sjekk inn her (+3 ⭐)") { store.checkIn(country.id) }
+                    Button(done ? t("Du har sjekket inn ✓", "You're checked in ✓") : t("Sjekk inn her (+3 ⭐)", "Check in here (+3 ⭐)")) { store.checkIn(country.id) }
                         .buttonStyle(SignButtonStyle(tint: done ? Theme.good : Theme.alpineDeep)).disabled(done)
                         .sensoryFeedback(.success, trigger: done)
                 }.padding(20)
             }
             .screenBackground()
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Lukk") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Lukk", "Close")) { dismiss() } } }
             .navigationBarTitleDisplayMode(.inline)
         }
         .onAppear { factIndex = Int.random(in: 0..<max(country.facts.count, 1)) }

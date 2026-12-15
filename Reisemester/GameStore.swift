@@ -3,7 +3,13 @@ import Observation
 
 @Observable
 final class GameStore {
-    var language: AppLanguage { didSet { defaults.set(language.rawValue, forKey: "appLanguage") } }
+    var language: AppLanguage {
+        didSet {
+            defaults.set(language.rawValue, forKey: "appLanguage")
+            // Default rewards follow the language until a parent has saved their own.
+            if defaults.data(forKey: "rewards") == nil { rewards = Reward.samples }
+        }
+    }
     var hasSeenWelcome: Bool { didSet { defaults.set(hasSeenWelcome, forKey: "seenWelcome") } }
     var playerName: String { didSet { defaults.set(playerName, forKey: "player") } }
     var activeTripId: String
@@ -145,7 +151,7 @@ final class GameStore {
     }
     func addJournal(text: String, mood: String, country: String) {
         let now = Date()
-        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "EEEE d. MMMM"
+        let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = Lang.isEnglish ? "EEEE d MMMM" : "EEEE d. MMMM"
         progress.journal.insert(JournalEntry(id: UUID().uuidString, date: f.string(from: now), country: country, mood: mood, text: text), at: 0)
     }
     func deleteJournal(_ id: String) { progress.journal.removeAll { $0.id == id } }

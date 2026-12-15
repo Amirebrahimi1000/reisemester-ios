@@ -21,7 +21,10 @@ enum EuropeGeo {
     }
     static let byId: [String: ParsedRegion] = Dictionary(uniqueKeysWithValues: regions.map { ($0.id, $0) })
 
-    static let names: [String: String] = [
+    /// Short map labels in the chosen language.
+    static var names: [String: String] { Lang.isEnglish ? namesEn : namesNo }
+
+    static let namesNo: [String: String] = [
         "no": "Norge", "se": "Sverige", "fi": "Finland", "dk": "Danmark", "de": "Tyskland",
         "nl": "Nederl.", "be": "Belgia", "lu": "Lux.", "fr": "Frankrike", "ch": "Sveits",
         "li": "Liecht.", "at": "Østerrike", "it": "Italia", "gb": "Storbr.", "ie": "Irland",
@@ -30,6 +33,17 @@ enum EuropeGeo {
         "me": "Monten.", "al": "Albania", "mk": "N-Maked.", "gr": "Hellas", "ro": "Romania",
         "bg": "Bulgaria", "ee": "Estland", "lv": "Latvia", "lt": "Litauen", "by": "Hviteruss.",
         "ua": "Ukraina", "md": "Moldova", "is": "Island", "ma": "Marokko", "dz": "Algerie", "tn": "Tunisia",
+    ]
+
+    static let namesEn: [String: String] = [
+        "no": "Norway", "se": "Sweden", "fi": "Finland", "dk": "Denmark", "de": "Germany",
+        "nl": "Neth.", "be": "Belgium", "lu": "Lux.", "fr": "France", "ch": "Switz.",
+        "li": "Liecht.", "at": "Austria", "it": "Italy", "gb": "UK", "ie": "Ireland",
+        "es": "Spain", "pt": "Portugal", "pl": "Poland", "cz": "Czechia", "sk": "Slovakia",
+        "hu": "Hungary", "si": "Slovenia", "hr": "Croatia", "ba": "Bosnia", "rs": "Serbia",
+        "me": "Monten.", "al": "Albania", "mk": "N. Maced.", "gr": "Greece", "ro": "Romania",
+        "bg": "Bulgaria", "ee": "Estonia", "lv": "Latvia", "lt": "Lithuania", "by": "Belarus",
+        "ua": "Ukraine", "md": "Moldova", "is": "Iceland", "ma": "Morocco", "dz": "Algeria", "tn": "Tunisia",
     ]
 
     /// Frames the given countries with neighbours around them.
@@ -105,6 +119,7 @@ struct CountryMapView: View {
 
     var body: some View {
         let crop = EuropeGeo.crop(for: routeIds)
+        let names = EuropeGeo.names
         Canvas { ctx, size in
             let s = size.width / crop.width
             let t = CGAffineTransform(scaleX: s, y: s).translatedBy(x: -crop.minX, y: -crop.minY)
@@ -115,7 +130,7 @@ struct CountryMapView: View {
                 ctx.stroke(p, with: .color(.white), lineWidth: max(0.5, 0.4 * s))
             }
             for r in EuropeGeo.regions {
-                guard let name = EuropeGeo.names[r.id], r.area > 8, crop.contains(r.center) else { continue }
+                guard let name = names[r.id], r.area > 8, crop.contains(r.center) else { continue }
                 let active = r.id == id
                 let pt = CGPoint(x: (r.center.x - crop.minX) * s, y: (r.center.y - crop.minY - (active ? 6 : 0)) * s)
                 let fs = (active ? 5.5 : 4.4) * s
@@ -137,7 +152,7 @@ struct CountryMapView: View {
         }
         .aspectRatio(crop.width / crop.height, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .accessibilityLabel("Kart over Europa der landet er markert")
+        .accessibilityLabel(t("Kart over Europa der landet er markert", "Map of Europe with the country marked"))
     }
 }
 
@@ -157,7 +172,7 @@ struct SilhouetteView: View {
                 ctx.fill(p, with: .color(Color(red: 0.055, green: 0.455, blue: 0.565)))
                 ctx.stroke(p, with: .color(.white), lineWidth: max(b.width, b.height) * 0.012 * s)
             }
-            .accessibilityLabel("Landets form")
+            .accessibilityLabel(t("Landets form", "The country's shape"))
         }
     }
 }

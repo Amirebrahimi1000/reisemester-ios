@@ -159,7 +159,7 @@ struct JournalView: View {
     }
     private var exportText: String {
         let body = store.progress.journal.reversed().map { "\($0.date)   \($0.country) \($0.mood)\n\n\($0.text)\n\n----------------------------------------\n" }.joined(separator: "\n")
-        return t("Reisedagbok", "Travel diary") + " – Reisemester\n\(store.playerName) " + t("sin reise til", "'s trip to") + " \(store.activeTrip.to.name)\n========================================\n\n" + body
+        return t("Reisedagbok", "Travel diary") + " – Reisemester\n" + t("\(store.playerName) sin reise til", "\(store.playerName)'s trip to") + " \(store.activeTrip.to.name)\n========================================\n\n" + body
     }
 }
 

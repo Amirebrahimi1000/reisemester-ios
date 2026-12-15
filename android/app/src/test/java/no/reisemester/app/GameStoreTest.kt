@@ -38,7 +38,7 @@ class GameStoreTest {
         // Same JSON files the iPhone app ships (one source of truth).
         val res = File("../../Reisemester/Resources")
         AppData.reader = { name -> File(res, name).takeIf { it.exists() }?.readText() }
-        kv = MemoryStore()
+        kv = MemoryStore().apply { putString("appLanguage", "no") }
     }
 
     private fun newStore() = GameStore(kv, Files.createTempDirectory("rm").toFile(), today = { day })
@@ -287,5 +287,28 @@ class GameStoreTest {
         assertTrue(s.cards.all { c -> c.countryIds == null || c.countryIds!!.any { it in trip.countryIds } })
         assertTrue(s.quizCategories.flatMap { it.questions }.all { q -> q.countryIds == null || q.countryIds!!.any { it in trip.countryIds } })
         assertEquals(trip.countryIds.size, s.routeCountries.size)
+    }
+
+    // MARK: Language
+
+    @Test fun defaultRewardsFollowLanguageUntilSaved() {
+        val s = newStore()
+        assertEquals("Is ved neste stopp", s.rewards.first().title)
+        s.language = AppLanguage.EN
+        assertEquals("Ice cream at the next stop", s.rewards.first().title)
+        s.rewards = s.rewards + Reward("x", "🎁", "Custom", 10)   // parent saves their own
+        s.language = AppLanguage.NO
+        assertEquals("Ice cream at the next stop", s.rewards.first().title)
+        Lang.current = AppLanguage.NO
+    }
+
+    @Test fun journalDateFollowsLanguage() {
+        val s = newStore()
+        s.language = AppLanguage.EN
+        s.addJournal("Hi", "😀", "Norway")
+        assertEquals("Wednesday 1 July", s.progress.journal.first().date)
+        s.language = AppLanguage.NO
+        s.addJournal("Hei", "😀", "Norge")
+        assertEquals("onsdag 1. juli", s.progress.journal.first().date)
     }
 }

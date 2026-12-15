@@ -16,6 +16,8 @@ nonisolated enum Lang {
         return Locale.preferredLanguages.first?.hasPrefix("en") == true ? .en : .no
     }
     static var isEnglish: Bool { current == .en }
+    /// Locale for dates and numbers shown to the user.
+    static var locale: Locale { Locale(identifier: isEnglish ? "en_GB" : "nb_NO") }
     static func tr(_ no: String, _ en: String) -> String { isEnglish ? en : no }
 }
 

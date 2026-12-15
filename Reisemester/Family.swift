@@ -76,7 +76,7 @@ struct WhoPlaysSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Text("Hvem spiller nå? Stjernene du tjener teller på ditt lag.")
+                    Text(t("Hvem spiller nå? Stjernene du tjener teller på ditt lag.", "Who's playing now? The stars you earn count for your team."))
                         .font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 12)], spacing: 12) {
                         ForEach(Array(store.members.enumerated()), id: \.element.id) { i, m in
@@ -85,15 +85,15 @@ struct WhoPlaysSheet: View {
                                 VStack(spacing: 8) {
                                     AvatarBubble(avatar: m.avatar, size: 68, tint: Theme.palette[i % Theme.palette.count])
                                     Text(m.name).font(.headline).lineLimit(1)
-                                    Text(m.isAdult ? "Voksen" : "\(m.age) år").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                                    Text(m.isAdult ? t("Voksen", "Grown-up") : t("\(m.age) år", "\(m.age) yrs")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
                                 }
                                 .foregroundStyle(Theme.ink).frame(maxWidth: .infinity).padding(.vertical, 14)
                                 .signCard(fill: on ? Theme.sign.opacity(0.3) : Theme.surface)
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
-                                Button("Rediger", systemImage: "pencil") { editing = m }
-                                if store.members.count > 1 { Button("Slett", systemImage: "trash", role: .destructive) { store.deleteMember(m.id) } }
+                                Button(t("Rediger", "Edit"), systemImage: "pencil") { editing = m }
+                                if store.members.count > 1 { Button(t("Slett", "Delete"), systemImage: "trash", role: .destructive) { store.deleteMember(m.id) } }
                             }
                         }
                         Button { adding = true } label: {
@@ -101,17 +101,17 @@ struct WhoPlaysSheet: View {
                                 Image(systemName: "plus").font(.title.weight(.bold)).foregroundStyle(Theme.alpine)
                                     .frame(width: 68, height: 68).background(Theme.surface, in: Circle())
                                     .overlay(Circle().strokeBorder(Theme.outline, style: StrokeStyle(lineWidth: 2, dash: [5, 4])))
-                                Text("Ny spiller").font(.headline)
+                                Text(t("Ny spiller", "New player")).font(.headline)
                             }
                             .foregroundStyle(Theme.ink).frame(maxWidth: .infinity).padding(.vertical, 14)
                         }.buttonStyle(.plain)
                     }
-                    Text("Hold inne på en spiller for å endre eller slette.").font(.caption).foregroundStyle(Theme.muted)
+                    Text(t("Hold inne på en spiller for å endre eller slette.", "Press and hold a player to edit or delete.")).font(.caption).foregroundStyle(Theme.muted)
                 }.padding(20)
             }
             .screenBackground()
-            .navigationTitle("Hvem spiller?").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Ferdig") { dismiss() } } }
+            .navigationTitle(t("Hvem spiller?", "Who's playing?")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Ferdig", "Done")) { dismiss() } } }
             .sheet(isPresented: $adding) { MemberEditor(member: nil) }
             .sheet(item: $editing) { MemberEditor(member: $0) }
         }
@@ -129,8 +129,8 @@ struct MemberEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Navn") { TextField("Navn", text: $name).textInputAutocapitalization(.words) }
-                Section("Figur") {
+                Section(t("Navn", "Name")) { TextField(t("Navn", "Name"), text: $name).textInputAutocapitalization(.words) }
+                Section(t("Figur", "Character")) {
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 5), spacing: 10) {
                         ForEach(avatarChoices, id: \.self) { a in
                             Button { avatar = a } label: {
@@ -142,16 +142,16 @@ struct MemberEditor: View {
                     }
                 }
                 Section {
-                    Stepper("Alder: \(age) år", value: $age, in: 3...99)
+                    Stepper(t("Alder: \(age) år", "Age: \(age) years"), value: $age, in: 3...99)
                 } footer: {
-                    Text(age >= 18 ? "Spiller på de voksnes lag." : "Spiller på barnas lag. Yngre spillere får litt bonuspoeng på poengtavla, så alle har like sjanse.")
+                    Text(age >= 18 ? t("Spiller på de voksnes lag.", "Plays on the grown-ups' team.") : t("Spiller på barnas lag. Yngre spillere får litt bonuspoeng på poengtavla, så alle har like sjanse.", "Plays on the kids' team. Younger players get a few bonus points on the scoreboard, so everyone has a fair chance."))
                 }
             }
-            .navigationTitle(member == nil ? "Ny spiller" : "Rediger").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(member == nil ? t("Ny spiller", "New player") : t("Rediger", "Edit")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(t("Avbryt", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Lagre") {
+                    Button(t("Lagre", "Save")) {
                         let n = name.trimmingCharacters(in: .whitespaces)
                         if var m = member { m.name = n; m.avatar = avatar; m.age = age; store.updateMember(m) }
                         else { store.addMember(name: n, avatar: avatar, age: age) }
@@ -179,7 +179,7 @@ struct LeaderboardView: View {
         let top = rows.first
         ScrollView {
             VStack(spacing: 16) {
-                Picker("Periode", selection: $today) { Text("I dag").tag(true); Text("Totalt").tag(false) }.pickerStyle(.segmented)
+                Picker(t("Periode", "Period"), selection: $today) { Text(t("I dag", "Today")).tag(true); Text(t("Totalt", "Total")).tag(false) }.pickerStyle(.segmented)
 
                 winnerCard(top)
                 teamCard
@@ -191,23 +191,23 @@ struct LeaderboardView: View {
                             AvatarBubble(avatar: r.member.avatar, size: 44, tint: tint(r.member))
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(r.member.name).font(.headline)
-                                Text(r.member.isAdult ? "Voksne" : "Barna").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                                Text(r.member.isAdult ? t("Voksne", "Grown-ups") : t("Barna", "Kids")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 1) {
                                 HStack(spacing: 3) { Text("\(r.fair)").font(.title3.weight(.heavy)); Image(systemName: "star.fill").foregroundStyle(Theme.sign) }
-                                if r.member.factor > 1 { Text("\(r.raw) × \(r.member.factor.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "nb_NO"))))").font(.caption2).foregroundStyle(Theme.muted) }
+                                if r.member.factor > 1 { Text("\(r.raw) × \(r.member.factor.formatted(.number.precision(.fractionLength(0...1)).locale(Lang.locale)))").font(.caption2).foregroundStyle(Theme.muted) }
                             }
                         }
                         .foregroundStyle(Theme.ink).padding(12).signCard()
                     }
                 }
-                Text("Rettferdige poeng: under 7 år ×1,6 · 7–9 år ×1,3 · 10–12 år ×1,1. Lagene sammenlignes på snitt per spiller.")
+                Text(t("Rettferdige poeng: under 7 år ×1,6 · 7–9 år ×1,3 · 10–12 år ×1,1. Lagene sammenlignes på snitt per spiller.", "Fair points: under 7 ×1.6 · ages 7–9 ×1.3 · ages 10–12 ×1.1. Teams are compared by average per player."))
                     .font(.caption).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
             }.padding(20)
         }
-        .screenBackground().navigationTitle("Poengtavle")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Spillere", systemImage: "person.2.fill") { showWho = true } } }
+        .screenBackground().navigationTitle(t("Poengtavle", "Leaderboard"))
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Spillere", "Players"), systemImage: "person.2.fill") { showWho = true } } }
         .sheet(isPresented: $showWho) { WhoPlaysSheet() }
     }
 
@@ -219,14 +219,14 @@ struct LeaderboardView: View {
     @ViewBuilder private func winnerCard(_ top: (member: FamilyMember, raw: Int, fair: Int)?) -> some View {
         VStack(spacing: 8) {
             if let top, top.fair > 0 {
-                Text(today ? "🏆 Dagens vinner" : "🏆 Størst totalt").font(.headline.weight(.heavy))
+                Text(today ? t("🏆 Dagens vinner", "🏆 Today's winner") : t("🏆 Størst totalt", "🏆 Top overall")).font(.headline.weight(.heavy))
                 AvatarBubble(avatar: top.member.avatar, size: 84, tint: .white)
                 Text(top.member.name).font(.system(size: 30, weight: .heavy, design: .rounded))
                 Text("\(top.fair) ⭐").font(.title3.weight(.bold))
             } else {
                 MascotView(size: 64)
-                Text("Ingen poeng ennå").font(.title3.weight(.heavy))
-                Text(today ? "Spill noe, så dukker dagens vinner opp her!" : "Spill noe sammen for å komme i gang!").font(.subheadline)
+                Text(t("Ingen poeng ennå", "No points yet")).font(.title3.weight(.heavy))
+                Text(today ? t("Spill noe, så dukker dagens vinner opp her!", "Play something and today's winner will show up here!") : t("Spill noe sammen for å komme i gang!", "Play something together to get started!")).font(.subheadline)
             }
         }
         .foregroundStyle(Theme.fixedInk).frame(maxWidth: .infinity).padding(20)
@@ -239,9 +239,9 @@ struct LeaderboardView: View {
         let kids = store.teamAverage(adults: false, today: today), adults = store.teamAverage(adults: true, today: today)
         if kids.count > 0 && adults.count > 0 {
             let total = max(kids.avg + adults.avg, 1)
-            let leader = kids.avg == adults.avg ? "Uavgjort!" : kids.avg > adults.avg ? "Barna leder! 🎉" : "De voksne leder! 💪"
+            let leader = kids.avg == adults.avg ? t("Uavgjort!", "It's a tie!") : kids.avg > adults.avg ? t("Barna leder! 🎉", "The kids are winning! 🎉") : t("De voksne leder! 💪", "The grown-ups are winning! 💪")
             VStack(spacing: 10) {
-                Text("Barna mot de voksne").font(.headline.weight(.heavy))
+                Text(t("Barna mot de voksne", "Kids vs. grown-ups")).font(.headline.weight(.heavy))
                 GeometryReader { geo in
                     HStack(spacing: 3) {
                         Rectangle().fill(Theme.coral).frame(width: max(24, geo.size.width * kids.avg / total))
@@ -250,9 +250,9 @@ struct LeaderboardView: View {
                     .clipShape(Capsule()).overlay(Capsule().strokeBorder(Theme.outline, lineWidth: 2))
                 }.frame(height: 22)
                 HStack {
-                    VStack(alignment: .leading) { Text("🧒 Barna").font(.subheadline.weight(.bold)); Text("\(kids.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ i snitt").font(.caption).foregroundStyle(Theme.muted) }
+                    VStack(alignment: .leading) { Text(t("🧒 Barna", "🧒 Kids")).font(.subheadline.weight(.bold)); Text(t("\(kids.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ i snitt", "\(kids.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ average")).font(.caption).foregroundStyle(Theme.muted) }
                     Spacer()
-                    VStack(alignment: .trailing) { Text("De voksne 🧑").font(.subheadline.weight(.bold)); Text("\(adults.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ i snitt").font(.caption).foregroundStyle(Theme.muted) }
+                    VStack(alignment: .trailing) { Text(t("De voksne 🧑", "Grown-ups 🧑")).font(.subheadline.weight(.bold)); Text(t("\(adults.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ i snitt", "\(adults.avg.formatted(.number.precision(.fractionLength(0)))) ⭐ average")).font(.caption).foregroundStyle(Theme.muted) }
                 }
                 Text(leader).font(.subheadline.weight(.heavy)).foregroundStyle(Theme.alpine)
             }

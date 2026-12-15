@@ -325,7 +325,7 @@ fun JournalScreen() {
         val body = journal.reversed().joinToString("\n") {
             "${it.date}   ${it.country} ${it.mood}\n\n${it.text}\n\n----------------------------------------\n"
         }
-        return t("Reisedagbok", "Travel diary") + " – Reisemester\n${store.playerName} " + t("sin reise til", "'s trip to") +
+        return t("Reisedagbok", "Travel diary") + " – Reisemester\n" + t("${store.playerName} sin reise til", "${store.playerName}'s trip to") +
             " ${store.activeTrip.to.name}\n========================================\n\n" + body
     }
     fun share() {

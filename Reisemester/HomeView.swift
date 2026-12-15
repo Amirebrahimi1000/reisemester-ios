@@ -14,7 +14,7 @@ struct BingoListView: View {
                             Text(card.flag).font(.largeTitle)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(card.title).font(.headline)
-                                Text("\(done) av 16 funnet").font(.subheadline).foregroundStyle(Theme.muted)
+                                Text(t("\(done) av 16 funnet", "\(done) of 16 found")).font(.subheadline).foregroundStyle(Theme.muted)
                             }
                             Spacer()
                             ProgressView(value: Double(done), total: 16).tint(Theme.sign).frame(width: 60)
@@ -26,7 +26,7 @@ struct BingoListView: View {
             }.padding(20)
         }
         .screenBackground()
-        .navigationTitle("Reisebingo")
+        .navigationTitle(t("Reisebingo", "Travel bingo"))
         .navigationDestination(for: BingoCard.self) { BingoBoardView(card: $0) }
         .toolbar { ToolbarItem(placement: .topBarTrailing) { StarBadge(count: store.stars) } }
     }
@@ -41,7 +41,7 @@ struct BingoBoardView: View {
         let score = Bingo.score(cardId: card.id, marked: marked)
         ScrollView {
             VStack(spacing: 16) {
-                Text("\(marked.count) av 16 funnet").font(.headline).foregroundStyle(Theme.ink)
+                Text(t("\(marked.count) av 16 funnet", "\(marked.count) of 16 found")).font(.headline).foregroundStyle(Theme.ink)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
                     ForEach(Array(card.items.enumerated()), id: \.offset) { i, item in
                         let on = marked.contains("\(card.id)-\(i)")
@@ -66,11 +66,11 @@ struct BingoBoardView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Bonusstjerner").font(.headline)
-                    HStack { Label("Rad / kolonne", systemImage: "arrow.left.and.right"); Spacer(); Text("3 ⭐ (\(score.rows + score.cols) klart)") }
-                    HStack { Label("Diagonal", systemImage: "arrow.up.right"); Spacer(); Text("5 ⭐ (\(score.diagonals) klart)") }
-                    HStack { Label("Fullt brett", systemImage: "square.grid.4x3.fill"); Spacer(); Text("15 ⭐ \(score.fullBoard ? "✓" : "")") }
-                    if score.bonus > 0 { Text("Du har \(score.bonus) bonusstjerner! 🎉").font(.subheadline.weight(.bold)).foregroundStyle(Theme.good) }
+                    Text(t("Bonusstjerner", "Bonus stars")).font(.headline)
+                    HStack { Label(t("Rad / kolonne", "Row / column"), systemImage: "arrow.left.and.right"); Spacer(); Text(t("3 ⭐ (\(score.rows + score.cols) klart)", "3 ⭐ (\(score.rows + score.cols) done)")) }
+                    HStack { Label(t("Diagonal", "Diagonal"), systemImage: "arrow.up.right"); Spacer(); Text(t("5 ⭐ (\(score.diagonals) klart)", "5 ⭐ (\(score.diagonals) done)")) }
+                    HStack { Label(t("Fullt brett", "Full board"), systemImage: "square.grid.4x3.fill"); Spacer(); Text("15 ⭐ \(score.fullBoard ? "✓" : "")") }
+                    if score.bonus > 0 { Text(t("Du har \(score.bonus) bonusstjerner! 🎉", "You have \(score.bonus) bonus stars! 🎉")).font(.subheadline.weight(.bold)).foregroundStyle(Theme.good) }
                 }
                 .font(.subheadline).foregroundStyle(Theme.ink)
                 .padding(16).signCard()
@@ -97,7 +97,7 @@ struct QuizListView: View {
                             Text(cat.flag).font(.largeTitle)
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(cat.title).font(.headline)
-                                Text("\(done) av \(cat.questions.count) besvart").font(.subheadline).foregroundStyle(Theme.muted)
+                                Text(t("\(done) av \(cat.questions.count) besvart", "\(done) of \(cat.questions.count) answered")).font(.subheadline).foregroundStyle(Theme.muted)
                             }
                             Spacer()
                             if done == cat.questions.count { Image(systemName: "checkmark.seal.fill").foregroundStyle(Theme.good) }
@@ -131,13 +131,13 @@ struct QuizSessionView: View {
                     VStack(spacing: 12) {
                         Text("🎉").font(.system(size: 64))
                         let right = category.questions.filter { store.progress.quiz[$0.id] == true }.count
-                        Text("\(right) av \(category.questions.count) riktige").font(.title2.weight(.heavy))
-                        Button("Spill igjen") { index = 0; picked = nil }.buttonStyle(SignButtonStyle())
+                        Text(t("\(right) av \(category.questions.count) riktige", "\(right) of \(category.questions.count) correct")).font(.title2.weight(.heavy))
+                        Button(t("Spill igjen", "Play again")) { index = 0; picked = nil }.buttonStyle(SignButtonStyle())
                     }
                     .foregroundStyle(Theme.ink).padding(24).signCard()
                 } else {
                     ProgressView(value: Double(index), total: Double(category.questions.count)).tint(Theme.sign)
-                    Text("Spørsmål \(index + 1) av \(category.questions.count)").font(.subheadline.weight(.bold)).foregroundStyle(Theme.muted)
+                    Text(t("Spørsmål \(index + 1) av \(category.questions.count)", "Question \(index + 1) of \(category.questions.count)")).font(.subheadline.weight(.bold)).foregroundStyle(Theme.muted)
                     Text(q.q).font(.title3.weight(.bold)).foregroundStyle(Theme.ink)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(18).signCard()
                     ForEach(Array(q.options.enumerated()), id: \.offset) { i, opt in
@@ -154,7 +154,7 @@ struct QuizSessionView: View {
                     if picked != nil {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("💡 \(q.fact)").font(.subheadline).foregroundStyle(Theme.ink)
-                            Button(index + 1 < category.questions.count ? "Neste" : "Ferdig") { withAnimation { index += 1; picked = nil } }
+                            Button(index + 1 < category.questions.count ? t("Neste", "Next") : t("Ferdig", "Done")) { withAnimation { index += 1; picked = nil } }
                                 .buttonStyle(SignButtonStyle())
                         }
                         .padding(16).signCard(fill: Theme.sign.opacity(0.25))

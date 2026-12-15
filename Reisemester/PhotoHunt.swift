@@ -11,23 +11,24 @@ struct PhotoTask: Identifiable, Hashable {
 }
 
 enum PhotoData {
-    static let tasks: [PhotoTask] = [
-        PhotoTask(id: "ukjent-ord", emoji: "🔤", title: "Et skilt med et ord du ikke forstår", modes: nil),
-        PhotoTask(id: "kirke", emoji: "⛪", title: "En kirke med løktårn", modes: nil),
-        PhotoTask(id: "rar-bygning", emoji: "🏰", title: "Den rareste bygningen du ser", modes: nil),
-        PhotoTask(id: "skilt", emoji: "🚗", title: "Et bilskilt fra et annet land", modes: [.car, .bus]),
-        PhotoTask(id: "stasjon", emoji: "🚉", title: "En togstasjon", modes: [.train, .foot]),
-        PhotoTask(id: "tog", emoji: "🚆", title: "Et tog – gjerne i fart!", modes: [.train]),
-        PhotoTask(id: "fly", emoji: "✈️", title: "Et fly på himmelen eller bakken", modes: [.plane]),
-        PhotoTask(id: "flyplass", emoji: "🛫", title: "Noe på flyplassen", modes: [.plane]),
-        PhotoTask(id: "havn", emoji: "⚓", title: "En havn og en båt", modes: [.boat]),
-        PhotoTask(id: "bru", emoji: "🌉", title: "Den lengste brua dere krysser", modes: nil),
-        PhotoTask(id: "mat", emoji: "🍽️", title: "Noe godt dere spiser", modes: nil),
-        PhotoTask(id: "dyr", emoji: "🐄", title: "Et dyr som beiter eller går fritt", modes: nil),
-        PhotoTask(id: "utsikt", emoji: "🏔️", title: "Utsikten dere stopper for", modes: nil),
-        PhotoTask(id: "familien", emoji: "🤳", title: "Hele familien – smil!", modes: nil),
-        PhotoTask(id: "skilter", emoji: "🪧", title: "Et morsomt eller rart skilt", modes: nil),
-    ]
+    /// Computed so the titles follow the chosen language.
+    static var tasks: [PhotoTask] { [
+        PhotoTask(id: "ukjent-ord", emoji: "🔤", title: t("Et skilt med et ord du ikke forstår", "A sign with a word you don't understand"), modes: nil),
+        PhotoTask(id: "kirke", emoji: "⛪", title: t("En kirke med løktårn", "A church with an onion dome"), modes: nil),
+        PhotoTask(id: "rar-bygning", emoji: "🏰", title: t("Den rareste bygningen du ser", "The weirdest building you can see"), modes: nil),
+        PhotoTask(id: "skilt", emoji: "🚗", title: t("Et bilskilt fra et annet land", "A number plate from another country"), modes: [.car, .bus]),
+        PhotoTask(id: "stasjon", emoji: "🚉", title: t("En togstasjon", "A train station"), modes: [.train, .foot]),
+        PhotoTask(id: "tog", emoji: "🚆", title: t("Et tog – gjerne i fart!", "A train – moving, if you can!"), modes: [.train]),
+        PhotoTask(id: "fly", emoji: "✈️", title: t("Et fly på himmelen eller bakken", "A plane in the sky or on the ground"), modes: [.plane]),
+        PhotoTask(id: "flyplass", emoji: "🛫", title: t("Noe på flyplassen", "Something at the airport"), modes: [.plane]),
+        PhotoTask(id: "havn", emoji: "⚓", title: t("En havn og en båt", "A harbour and a boat"), modes: [.boat]),
+        PhotoTask(id: "bru", emoji: "🌉", title: t("Den lengste brua dere krysser", "The longest bridge you cross"), modes: nil),
+        PhotoTask(id: "mat", emoji: "🍽️", title: t("Noe godt dere spiser", "Something yummy you eat"), modes: nil),
+        PhotoTask(id: "dyr", emoji: "🐄", title: t("Et dyr som beiter eller går fritt", "An animal grazing or roaming free"), modes: nil),
+        PhotoTask(id: "utsikt", emoji: "🏔️", title: t("Utsikten dere stopper for", "A view you stop to look at"), modes: nil),
+        PhotoTask(id: "familien", emoji: "🤳", title: t("Hele familien – smil!", "The whole family – smile!"), modes: nil),
+        PhotoTask(id: "skilter", emoji: "🪧", title: t("Et morsomt eller rart skilt", "A funny or strange sign"), modes: nil),
+    ] }
     static func tasks(for mode: TravelMode) -> [PhotoTask] { tasks.filter { $0.modes == nil || $0.modes!.contains(mode) } }
 }
 
@@ -42,7 +43,7 @@ extension GameStore {
 
     func addPhoto(taskId: String, data: Data, caption: String) {
         let id = UUID().uuidString
-        let f = DateFormatter(); f.locale = Locale(identifier: "nb_NO"); f.dateFormat = "d. MMMM"
+        let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = Lang.isEnglish ? "d MMMM" : "d. MMMM"
         let entry = PhotoEntry(id: id, taskId: taskId, caption: caption, date: f.string(from: Date()), memberId: activeMemberId)
         if let old = photo(for: taskId) {
             try? FileManager.default.removeItem(at: photoURL(old))
@@ -132,8 +133,8 @@ struct CameraSheet: View {
                 if cam.denied {
                     VStack(spacing: 14) {
                         Image(systemName: "camera.fill").font(.system(size: 48)).foregroundStyle(Theme.muted)
-                        Text("Kameraet er avslått").font(.headline)
-                        Text("Slå på kamera i Innstillinger, eller bruk «Velg fra bilder» i stedet.").font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
+                        Text(t("Kameraet er avslått", "The camera is turned off")).font(.headline)
+                        Text(t("Slå på kamera i Innstillinger, eller bruk «Velg fra bilder» i stedet.", "Turn on the camera in Settings, or use “Choose from photos” instead.")).font(.subheadline).foregroundStyle(Theme.muted).multilineTextAlignment(.center)
                     }.padding(30)
                 } else {
                     CameraPreview(session: cam.session).ignoresSafeArea()
@@ -149,7 +150,7 @@ struct CameraSheet: View {
                 }
             }
             .navigationTitle(task.title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Lukk") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Lukk", "Close")) { dismiss() } } }
             .onAppear { cam.onPhoto = { d in onPhoto(d); dismiss() } }
         }
     }
@@ -175,35 +176,35 @@ struct PhotoHuntView: View {
         let tasks = PhotoData.tasks(for: store.activeTrip.displayMode)
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Ta bilder av ting på reisen. Hvert bilde gir 3 ⭐ og havner i fotodagboka. Bildene blir på telefonen.")
+                Text(t("Ta bilder av ting på reisen. Hvert bilde gir 3 ⭐ og havner i fotodagboka. Bildene blir på telefonen.", "Take photos of things on your trip. Each photo gives 3 ⭐ and goes into the photo diary. The photos stay on the phone."))
                     .font(.subheadline).foregroundStyle(Theme.muted)
                 let found = tasks.filter { store.photo(for: $0.id) != nil }.count
                 HStack {
-                    Text("\(found) av \(tasks.count) bilder").font(.headline.weight(.heavy))
+                    Text(t("\(found) av \(tasks.count) bilder", "\(found) of \(tasks.count) photos")).font(.headline.weight(.heavy))
                     Spacer()
-                    if found > 0 { Button("Se fotodagboka") { showDiary = true }.font(.subheadline.weight(.bold)) }
+                    if found > 0 { Button(t("Se fotodagboka", "See the photo diary")) { showDiary = true }.font(.subheadline.weight(.bold)) }
                 }
-                ForEach(tasks) { t in
-                    let p = store.photo(for: t.id)
+                ForEach(tasks) { pt in
+                    let p = store.photo(for: pt.id)
                     HStack(alignment: .top, spacing: 12) {
                         if let p, let ui = UIImage(contentsOfFile: store.photoURL(p).path) {
                             Image(uiImage: ui).resizable().scaledToFill().frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 12))
                         } else {
-                            Text(t.emoji).font(.system(size: 34)).frame(width: 64, height: 64)
+                            Text(pt.emoji).font(.system(size: 34)).frame(width: 64, height: 64)
                                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.outline, lineWidth: 2))
                         }
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(t.title).font(.headline)
+                            Text(pt.title).font(.headline)
                             if let p {
                                 Text(p.caption.isEmpty ? "\(p.date) · \(memberName(p))" : "\(p.caption) · \(p.date)").font(.caption).foregroundStyle(Theme.muted)
                             }
                             HStack(spacing: 8) {
-                                Button(p == nil ? "📷 Ta bilde" : "Ta på nytt") { shooting = t }
+                                Button(p == nil ? t("📷 Ta bilde", "📷 Take photo") : t("Ta på nytt", "Retake")) { shooting = pt }
                                     .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).tint(Theme.alpine)
-                                PhotosPickerButton(task: t) { item, task in pickedItem = item; picking = task }
+                                PhotosPickerButton(task: pt) { item, task in pickedItem = item; picking = task }
                                 if p != nil {
-                                    Button("Slett", role: .destructive) { store.deletePhoto(p!) }.font(.subheadline.weight(.bold))
+                                    Button(t("Slett", "Delete"), role: .destructive) { store.deletePhoto(p!) }.font(.subheadline.weight(.bold))
                                 }
                             }
                         }
@@ -214,7 +215,7 @@ struct PhotoHuntView: View {
                 }
             }.padding(20)
         }
-        .screenBackground().navigationTitle("Fotojakt")
+        .screenBackground().navigationTitle(t("Fotojakt", "Photo hunt"))
         .toolbar { ToolbarItem(placement: .topBarTrailing) { StarBadge(count: store.stars) } }
         .sheet(item: $shooting) { t in
             CameraSheet(task: t) { data in captioning = CaptionRequest(task: t, data: data) }
@@ -245,7 +246,7 @@ struct PhotosPickerButton: View {
     @State private var item: PhotosPickerItem?
     var body: some View {
         PhotosPicker(selection: $item, matching: .images) {
-            Text("Velg fra bilder").font(.subheadline.weight(.bold))
+            Text(t("Velg fra bilder", "Choose from photos")).font(.subheadline.weight(.bold))
         }
         .onChange(of: item) { _, v in onPick(v, task); item = nil }
     }
@@ -262,17 +263,17 @@ struct CaptionSheet: View {
             VStack(spacing: 16) {
                 if let ui = UIImage(data: data) { Image(uiImage: ui).resizable().scaledToFit().frame(maxHeight: 320).clipShape(RoundedRectangle(cornerRadius: 16)) }
                 Text(task.title).font(.headline)
-                TextField("Hva er på bildet? (valgfritt)", text: $caption)
+                TextField(t("Hva er på bildet? (valgfritt)", "What's in the photo? (optional)"), text: $caption)
                     .padding(14).signCard()
-                Button("Lagre i fotodagboka (+3 ⭐)") {
+                Button(t("Lagre i fotodagboka (+3 ⭐)", "Save to the photo diary (+3 ⭐)")) {
                     store.addPhoto(taskId: task.id, data: data, caption: caption.trimmingCharacters(in: .whitespaces))
                     dismiss()
                 }.buttonStyle(SignButtonStyle())
                 Spacer()
             }
             .padding(20)
-            .navigationTitle("Fotojakt").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } } }
+            .navigationTitle(t("Fotojakt", "Photo hunt")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Avbryt", "Cancel")) { dismiss() } } }
         }
     }
 }
@@ -288,7 +289,7 @@ struct PhotoDiarySheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     if store.progress.photos.isEmpty {
-                        Text("Ingen bilder ennå.").foregroundStyle(Theme.muted)
+                        Text(t("Ingen bilder ennå.", "No photos yet.")).foregroundStyle(Theme.muted)
                     }
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         ForEach(store.progress.photos) { p in
@@ -306,8 +307,8 @@ struct PhotoDiarySheet: View {
                 }.padding(20)
             }
             .screenBackground()
-            .navigationTitle("Fotodagbok").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Lukk") { dismiss() } } }
+            .navigationTitle(t("Fotodagbok", "Photo diary")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Lukk", "Close")) { dismiss() } } }
         }
     }
 }

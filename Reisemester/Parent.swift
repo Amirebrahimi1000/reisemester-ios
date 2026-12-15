@@ -5,11 +5,11 @@ nonisolated struct Reward: Codable, Identifiable, Hashable, Sendable {
     var emoji: String
     var title: String
     var cost: Int
-    static let samples: [Reward] = [
-        Reward(id: "r1", emoji: "🍦", title: "Is ved neste stopp", cost: 50),
-        Reward(id: "r2", emoji: "🎵", title: "Velg musikken en time", cost: 30),
-        Reward(id: "r3", emoji: "🍬", title: "Velg snacks", cost: 20),
-    ]
+    static var samples: [Reward] { [
+        Reward(id: "r1", emoji: "🍦", title: t("Is ved neste stopp", "Ice cream at the next stop"), cost: 50),
+        Reward(id: "r2", emoji: "🎵", title: t("Velg musikken en time", "Choose the music for an hour"), cost: 30),
+        Reward(id: "r3", emoji: "🍬", title: t("Velg snacks", "Choose the snacks"), cost: 20),
+    ] }
 }
 
 nonisolated struct Redemption: Codable, Identifiable, Hashable, Sendable {
@@ -81,14 +81,14 @@ struct PinSheet: View {
             }
             .frame(maxWidth: .infinity).screenBackground()
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("Avbryt", "Cancel")) { dismiss() } } }
             .sensoryFeedback(.error, trigger: shake)
         }
     }
 
     private var prompt: String {
-        if expected != nil { return "Skriv inn foreldrekoden" }
-        return first.isEmpty ? "Velg en kode på 4 siffer" : "Skriv koden en gang til"
+        if expected != nil { return t("Skriv inn foreldrekoden", "Enter the parent code") }
+        return first.isEmpty ? t("Velg en kode på 4 siffer", "Choose a 4-digit code") : t("Skriv koden en gang til", "Enter the code again")
     }
 
     private func press(_ k: String) {
@@ -99,13 +99,13 @@ struct PinSheet: View {
         guard entry.count == 4 else { return }
         if let expected {
             if entry == expected { dismiss(); onSuccess(entry) }
-            else { entry = ""; message = "Feil kode"; withAnimation(.default) { shake += 1 } }
+            else { entry = ""; message = t("Feil kode", "Wrong code"); withAnimation(.default) { shake += 1 } }
         } else if first.isEmpty {
             first = entry; entry = ""
         } else if first == entry {
             dismiss(); onSuccess(entry)
         } else {
-            first = ""; entry = ""; message = "Kodene var ikke like. Prøv igjen."; withAnimation(.default) { shake += 1 }
+            first = ""; entry = ""; message = t("Kodene var ikke like. Prøv igjen.", "The codes didn't match. Try again."); withAnimation(.default) { shake += 1 }
         }
     }
 }
@@ -135,16 +135,16 @@ struct RewardsView: View {
                     HStack(spacing: 14) {
                         AvatarBubble(avatar: m.avatar, size: 60)
                         VStack(alignment: .leading) {
-                            Text("\(m.name) har").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
+                            Text(t("\(m.name) har", "\(m.name) has")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                             HStack(spacing: 4) { Text("\(store.balance(m))").font(.system(size: 36, weight: .heavy, design: .rounded)); Image(systemName: "star.fill").foregroundStyle(Theme.sign) }
                         }
                         Spacer()
                     }.foregroundStyle(Theme.ink).padding(14).signCard()
                 }
-                Text("Bytt stjerner mot belønninger. En voksen godkjenner med kode.")
+                Text(t("Bytt stjerner mot belønninger. En voksen godkjenner med kode.", "Swap stars for rewards. A grown-up approves with a code."))
                     .font(.subheadline).foregroundStyle(Theme.muted).frame(maxWidth: .infinity, alignment: .leading)
                 if store.rewards.isEmpty {
-                    Text("Ingen belønninger ennå. Be en voksen legge til noen i foreldrepanelet.").font(.subheadline).foregroundStyle(Theme.muted).padding(20)
+                    Text(t("Ingen belønninger ennå. Be en voksen legge til noen i foreldrepanelet.", "No rewards yet. Ask a grown-up to add some in the parent panel.")).font(.subheadline).foregroundStyle(Theme.muted).padding(20)
                 }
                 ForEach(store.rewards) { r in
                     let can = (m.map { store.balance($0) } ?? 0) >= r.cost
@@ -155,13 +155,13 @@ struct RewardsView: View {
                             HStack(spacing: 3) { Text("\(r.cost)"); Image(systemName: "star.fill").foregroundStyle(Theme.sign) }.font(.subheadline.weight(.bold)).foregroundStyle(Theme.muted)
                         }
                         Spacer()
-                        Button(can ? "Løs inn" : "For få ⭐") { confirm(r) }
+                        Button(can ? t("Løs inn", "Redeem") : t("For få ⭐", "Not enough ⭐")) { confirm(r) }
                             .font(.subheadline.weight(.bold)).buttonStyle(.borderedProminent).tint(Theme.alpine).disabled(!can)
                     }
                     .foregroundStyle(Theme.ink).padding(14).signCard()
                 }
                 if !store.redemptions.isEmpty {
-                    Text("Innløst").font(.headline).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
+                    Text(t("Innløst", "Redeemed")).font(.headline).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                     ForEach(store.redemptions.prefix(8)) { h in
                         let who = store.members.first { $0.id == h.memberId }
                         HStack { Text("\(h.emoji) \(h.rewardTitle)"); Spacer(); Text("\(who?.avatar ?? "") −\(h.cost) ⭐").foregroundStyle(Theme.muted) }
@@ -170,13 +170,13 @@ struct RewardsView: View {
                 }
             }.padding(20)
         }
-        .screenBackground().navigationTitle("Belønninger")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Foreldre", systemImage: "lock.fill") { open() } } }
-        .sheet(isPresented: $gate) { PinSheet(title: "Foreldrepanel", expected: store.pin) { _ in showPanel = true } }
-        .sheet(isPresented: $createPin) { PinSheet(title: "Ny foreldrekode", expected: nil) { store.pin = $0; showPanel = true } }
+        .screenBackground().navigationTitle(t("Belønninger", "Rewards"))
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Foreldre", "Parents"), systemImage: "lock.fill") { open() } } }
+        .sheet(isPresented: $gate) { PinSheet(title: t("Foreldrepanel", "Parent panel"), expected: store.pin) { _ in showPanel = true } }
+        .sheet(isPresented: $createPin) { PinSheet(title: t("Ny foreldrekode", "New parent code"), expected: nil) { store.pin = $0; showPanel = true } }
         .sheet(isPresented: $showPanel) { ParentPanel() }
         .sheet(item: $pending) { r in
-            PinSheet(title: "Godkjenn", expected: store.pin) { _ in if let m = store.activeMember { store.redeem(r, for: m) } }
+            PinSheet(title: t("Godkjenn", "Approve"), expected: store.pin) { _ in if let m = store.activeMember { store.redeem(r, for: m) } }
         }
     }
 
@@ -201,30 +201,30 @@ struct ParentPanel: View {
         NavigationStack {
             List {
                 Section {
-                    Toggle("Oppdrag må godkjennes med kode", isOn: $store.requireApproval)
-                } footer: { Text("Når dette er på, må en voksen skrive koden før et oppdrag blir regnet som gjort.") }
+                    Toggle(t("Oppdrag må godkjennes med kode", "Missions need approval with a code"), isOn: $store.requireApproval)
+                } footer: { Text(t("Når dette er på, må en voksen skrive koden før et oppdrag blir regnet som gjort.", "When this is on, a grown-up must enter the code before a mission counts as done.")) }
 
-                Section("Stjernesaldo") {
+                Section(t("Stjernesaldo", "Star balance")) {
                     ForEach(store.members) { m in
                         HStack { Text("\(m.avatar) \(m.name)"); Spacer(); Text("\(store.balance(m)) ⭐").fontWeight(.bold) }
                     }
                 }
-                Section("Belønninger") {
+                Section(t("Belønninger", "Rewards")) {
                     ForEach(store.rewards) { r in
                         Button { editing = r } label: {
                             HStack { Text("\(r.emoji) \(r.title)"); Spacer(); Text("\(r.cost) ⭐").foregroundStyle(.secondary) }
                         }.foregroundStyle(Theme.ink)
                     }
                     .onDelete { store.rewards.remove(atOffsets: $0) }
-                    Button("Ny belønning", systemImage: "plus.circle.fill") { adding = true }
+                    Button(t("Ny belønning", "New reward"), systemImage: "plus.circle.fill") { adding = true }
                 }
-                Section { Button("Bytt foreldrekode") { changePin = true } }
+                Section { Button(t("Bytt foreldrekode", "Change parent code")) { changePin = true } }
             }
-            .navigationTitle("Foreldrepanel").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Ferdig") { dismiss() } } }
+            .navigationTitle(t("Foreldrepanel", "Parent panel")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Ferdig", "Done")) { dismiss() } } }
             .sheet(isPresented: $adding) { RewardEditor(reward: nil) }
             .sheet(item: $editing) { RewardEditor(reward: $0) }
-            .sheet(isPresented: $changePin) { PinSheet(title: "Ny foreldrekode", expected: nil) { store.pin = $0 } }
+            .sheet(isPresented: $changePin) { PinSheet(title: t("Ny foreldrekode", "New parent code"), expected: nil) { store.pin = $0 } }
         }
     }
 }
@@ -241,8 +241,8 @@ struct RewardEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Hva får de?") { TextField("F.eks. Is ved neste stopp", text: $title) }
-                Section("Symbol") {
+                Section(t("Hva får de?", "What do they get?")) { TextField(t("F.eks. Is ved neste stopp", "E.g. Ice cream at the next stop"), text: $title) }
+                Section(t("Symbol", "Symbol")) {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack { ForEach(emojis, id: \.self) { e in
                             Button { emoji = e } label: {
@@ -251,16 +251,16 @@ struct RewardEditor: View {
                         } }
                     }
                 }
-                Section("Pris") { Stepper("\(cost) stjerner", value: $cost, in: 5...500, step: 5) }
+                Section(t("Pris", "Price")) { Stepper(t("\(cost) stjerner", "\(cost) stars"), value: $cost, in: 5...500, step: 5) }
             }
-            .navigationTitle(reward == nil ? "Ny belønning" : "Rediger").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(reward == nil ? t("Ny belønning", "New reward") : t("Rediger", "Edit")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Avbryt") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(t("Avbryt", "Cancel")) { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Lagre") {
-                        let t = title.trimmingCharacters(in: .whitespaces)
-                        if let r = reward, let i = store.rewards.firstIndex(of: r) { store.rewards[i] = Reward(id: r.id, emoji: emoji, title: t, cost: cost) }
-                        else { store.rewards.append(Reward(id: UUID().uuidString, emoji: emoji, title: t, cost: cost)) }
+                    Button(t("Lagre", "Save")) {
+                        let trimmed = title.trimmingCharacters(in: .whitespaces)
+                        if let r = reward, let i = store.rewards.firstIndex(of: r) { store.rewards[i] = Reward(id: r.id, emoji: emoji, title: trimmed, cost: cost) }
+                        else { store.rewards.append(Reward(id: UUID().uuidString, emoji: emoji, title: trimmed, cost: cost)) }
                         dismiss()
                     }.disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }

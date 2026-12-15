@@ -167,10 +167,10 @@ val avatarChoices = listOf("🦊", "🐼", "🦁", "🐯", "🐸", "🐵", "🦄
 @Serializable
 data class Reward(val id: String, val emoji: String, val title: String, val cost: Int) {
     companion object {
-        val samples = listOf(
-            Reward("r1", "🍦", "Is ved neste stopp", 50),
-            Reward("r2", "🎵", "Velg musikken en time", 30),
-            Reward("r3", "🍬", "Velg snacks", 20),
+        val samples: List<Reward> get() = listOf(
+            Reward("r1", "🍦", t("Is ved neste stopp", "Ice cream at the next stop"), 50),
+            Reward("r2", "🎵", t("Velg musikken en time", "Choose the music for an hour"), 30),
+            Reward("r3", "🍬", t("Velg snacks", "Choose the snacks"), 20),
         )
     }
 }

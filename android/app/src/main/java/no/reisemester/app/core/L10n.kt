@@ -31,6 +31,8 @@ enum class AppLanguage {
 object Lang {
     @Volatile var current: AppLanguage = AppLanguage.systemDefault()
     val isEnglish: Boolean get() = current == AppLanguage.EN
+    /** Locale for dates and numbers shown to the user. */
+    val locale: Locale get() = if (isEnglish) Locale.UK else Locale.forLanguageTag("nb-NO")
 }
 
 fun t(no: String, en: String): String = if (Lang.isEnglish) en else no

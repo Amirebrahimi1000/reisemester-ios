@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no.reisemester.app.core.AppData
+import no.reisemester.app.core.t
 import no.reisemester.app.ui.LocalNav
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.Page
@@ -105,7 +106,7 @@ internal fun GameHapticOnChange(key: Any?, kind: () -> GameHaptic?) {
 }
 
 internal fun gameWinnerText(a: Int, b: Int): String =
-    if (a > b) "🏆 Spiller 1 vant!" else if (b > a) "🏆 Spiller 2 vant!" else "Uavgjort! 🤝"
+    if (a > b) t("🏆 Spiller 1 vant!", "🏆 Player 1 wins!") else if (b > a) t("🏆 Spiller 2 vant!", "🏆 Player 2 wins!") else t("Uavgjort! 🤝", "It's a tie! 🤝")
 
 @Composable
 internal fun GameModePicker(emoji: String, title: String, desc: String, onPick: (Int) -> Unit) {
@@ -117,8 +118,8 @@ internal fun GameModePicker(emoji: String, title: String, desc: String, onPick: 
         Text(emoji, fontSize = 60.sp, lineHeight = 72.sp)
         Text(title, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink, textAlign = TextAlign.Center)
         Text(desc, fontSize = 15.sp, color = Theme.muted, textAlign = TextAlign.Center)
-        SignButton("👤  Alene") { onPick(1) }
-        SignButton("👥  To spillere", tint = Theme.sign, foreground = Theme.alpineDeep) { onPick(2) }
+        SignButton(t("👤  Alene", "👤  Solo")) { onPick(1) }
+        SignButton(t("👥  To spillere", "👥  Two players"), tint = Theme.sign, foreground = Theme.alpineDeep) { onPick(2) }
     }
 }
 
@@ -155,7 +156,7 @@ internal fun GameResultCard(message: String, again: () -> Unit) {
     ) {
         Text("🏁", fontSize = 50.sp, lineHeight = 60.sp)
         Text(message, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink, textAlign = TextAlign.Center)
-        SignButton("🔁 Spill igjen", onClick = again)
+        SignButton(t("🔁 Spill igjen", "🔁 Play again"), onClick = again)
     }
 }
 
@@ -197,16 +198,16 @@ private class GameEntry(
     val screen: @Composable () -> Unit,
 )
 
-private val gameEntries: List<GameEntry> = listOf(
-    GameEntry("flagg", "🚩", "Gjett landet", "Hvilket flagg er dette?", null) { FlagsGameScreen() },
-    GameEntry("hovedstad", "🏛️", "Hovedstad-spillet", "Hvilken by er hovedstaden?", "hovedstad") { CapitalGameScreen() },
-    GameEntry("husk", "🧠", "Husk-spillet", "Finn parene", "husk-lett") { MemoryGameScreen() },
-    GameEntry("reaksjon", "⚡", "Reaksjonstest", "Trykk når det blir grønt", "reaksjon") { ReactionGameScreen() },
-    GameEntry("avstand", "📏", "Gjett avstanden", "Hvor høyt? Hvor langt?", "avstand") { DistanceGameScreen() },
-    GameEntry("skiltmatte", "🔢", "Skilt-matte", "Regn ut bilskiltet", "skiltmatte") { PlateMathGameScreen() },
-    GameEntry("anagram", "🔀", "Vri på ordet", "Stokkede bokstaver", "anagram") { AnagramGameScreen() },
-    GameEntry("ordsok", "🔤", "Ordsøk", "Finn ordene i brettet", "ordsok") { WordSearchGameScreen() },
-    GameEntry("reiserute", "🗺️", "Reiseruta", "Landene i riktig rekkefølge", "reiserute") { RouteOrderGameScreen() },
+private val gameEntries: List<GameEntry> get() = listOf(
+    GameEntry("flagg", "🚩", t("Gjett landet", "Guess the country"), t("Hvilket flagg er dette?", "Whose flag is this?"), null) { FlagsGameScreen() },
+    GameEntry("hovedstad", "🏛️", t("Hovedstad-spillet", "Capital game"), t("Hvilken by er hovedstaden?", "Which city is the capital?"), "hovedstad") { CapitalGameScreen() },
+    GameEntry("husk", "🧠", t("Husk-spillet", "Memory game"), t("Finn parene", "Find the pairs"), "husk-lett") { MemoryGameScreen() },
+    GameEntry("reaksjon", "⚡", t("Reaksjonstest", "Reaction test"), t("Trykk når det blir grønt", "Tap when it turns green"), "reaksjon") { ReactionGameScreen() },
+    GameEntry("avstand", "📏", t("Gjett avstanden", "Guess the distance"), t("Hvor høyt? Hvor langt?", "How high? How far?"), "avstand") { DistanceGameScreen() },
+    GameEntry("skiltmatte", "🔢", t("Skilt-matte", "Plate maths"), t("Regn ut bilskiltet", "Solve the number plate"), "skiltmatte") { PlateMathGameScreen() },
+    GameEntry("anagram", "🔀", t("Vri på ordet", "Word scramble"), t("Stokkede bokstaver", "Mixed-up letters"), "anagram") { AnagramGameScreen() },
+    GameEntry("ordsok", "🔤", t("Ordsøk", "Word search"), t("Finn ordene i brettet", "Find the words in the grid"), "ordsok") { WordSearchGameScreen() },
+    GameEntry("reiserute", "🗺️", t("Reiseruta", "The route"), t("Landene i riktig rekkefølge", "Countries in the right order"), "reiserute") { RouteOrderGameScreen() },
 )
 
 /** The games hub: root of the "Spill" tab, also pushed from Home. */
@@ -214,13 +215,13 @@ private val gameEntries: List<GameEntry> = listOf(
 fun GamesScreen() {
     val store = LocalStore.current
     val nav = LocalNav.current
-    Page("Spill", actions = { StarBadge(store.stars); Spacer(Modifier.width(12.dp)) }) {
+    Page(t("Spill", "Games"), actions = { StarBadge(store.stars); Spacer(Modifier.width(12.dp)) }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Spill alene eller to og to. Første gang du klarer et spill, får du 4 ⭐!",
+                t("Spill alene eller to og to. Første gang du klarer et spill, får du 4 ⭐!", "Play solo or in pairs. The first time you beat a game, you get 4 ⭐!"),
                 fontSize = 15.sp, color = Theme.muted, modifier = Modifier.fillMaxWidth(),
             )
             val achievements = store.progress.achievements
@@ -337,21 +338,21 @@ internal fun GameChoiceGame(
         if (p == null) {
             GameModePicker(emoji, title, desc) { start(it) }
         } else {
-            GameBackChip("Antall spillere") { players = null }
+            GameBackChip(t("Antall spillere", "Number of players")) { players = null }
             val r = round
             if (finished) {
                 GameResultCard(
-                    if (p == 1) "Du fikk $a av ${total ?: 0} riktige!"
-                    else "Spiller 1: $a – Spiller 2: $b\n${gameWinnerText(a, b)}",
+                    if (p == 1) t("Du fikk $a av ${total ?: 0} riktige!", "You got $a out of ${total ?: 0} right!")
+                    else t("Spiller 1: $a – Spiller 2: $b", "Player 1: $a – Player 2: $b") + "\n${gameWinnerText(a, b)}",
                 ) { start(p) }
             } else if (r != null) {
                 val chosen = picked
                 val statusLine = if (p == 1) {
-                    if (rounds1P != null) "Spørsmål ${turn + 1}/$rounds1P · Riktige: $a" else status1P()
+                    if (rounds1P != null) t("Spørsmål ${turn + 1}/$rounds1P · Riktige: $a", "Question ${turn + 1}/$rounds1P · Correct: $a") else status1P()
                 } else {
-                    "Runde ${turn + 1}/$rounds2P · Tur: Spiller $activePlayer · S1 $a – S2 $b"
+                    t("Runde ${turn + 1}/$rounds2P · Tur: Spiller $activePlayer · S1 $a – S2 $b", "Round ${turn + 1}/$rounds2P · Turn: Player $activePlayer · P1 $a – P2 $b")
                 }
-                val nextLabel = if (total != null && turn + 1 >= total) "Se resultat 🏁" else "Neste →"
+                val nextLabel = if (total != null && turn + 1 >= total) t("Se resultat 🏁", "See result 🏁") else t("Neste →", "Next →")
                 Column(
                     Modifier.fillMaxWidth().signCard().padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -399,8 +400,8 @@ internal fun GameChoiceGame(
 fun FlagsGameScreen() {
     val store = LocalStore.current
     GameChoiceGame(
-        title = "Gjett landet", emoji = "🚩",
-        desc = "Hvilket land hører flagget til? Alene: samle stjerner. To spillere: dere bytter på – flest riktige av 8 vinner.",
+        title = t("Gjett landet", "Guess the country"), emoji = "🚩",
+        desc = t("Hvilket land hører flagget til? Alene: samle stjerner. To spillere: dere bytter på – flest riktige av 8 vinner.", "Which country does the flag belong to? Solo: collect stars. Two players: take turns – most right out of 8 wins."),
         make = { n ->
             val pool = AppData.plates
             if (pool.isEmpty()) {
@@ -414,14 +415,14 @@ fun FlagsGameScreen() {
                     header = correct.flag, style = GameChoiceStyle.FLAG,
                     options = options.map { it.country },
                     correct = options.indexOfFirst { it.code == correct.code },
-                    good = "✅ Riktig! Bilskilt-koden er «${correct.code}» – se om du finner en slik bil også!",
-                    bad = "💡 Dette var flagget til ${correct.country}. Bilskilt-koden er «${correct.code}» – se om du finner en slik bil også!",
+                    good = t("✅ Riktig! Bilskilt-koden er «${correct.code}» – se om du finner en slik bil også!", "✅ Correct! The number plate code is “${correct.code}” – see if you can spot a car like that too!"),
+                    bad = t("💡 Dette var flagget til ${correct.country}. Bilskilt-koden er «${correct.code}» – se om du finner en slik bil også!", "💡 That was the flag of ${correct.country}. The number plate code is “${correct.code}” – see if you can spot a car like that too!"),
                     id = correct.code,
                 )
             }
         },
         onAnswer = { r, ok -> store.guessFlag(r.id, correct = ok) },
-        status1P = { "Gjettet riktig på ${store.progress.flags.size} av ${AppData.plates.size} flagg." },
+        status1P = { t("Gjettet riktig på ${store.progress.flags.size} av ${AppData.plates.size} flagg.", "Guessed ${store.progress.flags.size} of ${AppData.plates.size} flags right.") },
     )
 }
 
@@ -429,8 +430,8 @@ fun FlagsGameScreen() {
 fun CapitalGameScreen() {
     val store = LocalStore.current
     GameChoiceGame(
-        title = "Hovedstad-spillet", emoji = "🏛️",
-        desc = "Hvilken by er hovedstaden? Alene: samle stjerner. To spillere: dere bytter på – flest riktige av 8 vinner.",
+        title = t("Hovedstad-spillet", "Capital game"), emoji = "🏛️",
+        desc = t("Hvilken by er hovedstaden? Alene: samle stjerner. To spillere: dere bytter på – flest riktige av 8 vinner.", "Which city is the capital? Solo: collect stars. Two players: take turns – most right out of 8 wins."),
         make = { _ ->
             val countries = store.routeCountries
             val c = countries.randomOrNull()
@@ -440,15 +441,15 @@ fun CapitalGameScreen() {
                 val wrong = countries.map { it.capital }.filter { it != c.capital }.shuffled().take(3)
                 val options = (listOf(c.capital) + wrong).shuffled()
                 GameChoiceRound(
-                    header = c.flag, style = GameChoiceStyle.TEXT, question = "Hva er hovedstaden i ${c.name}?",
+                    header = c.flag, style = GameChoiceStyle.TEXT, question = t("Hva er hovedstaden i ${c.name}?", "What is the capital of ${c.name}?"),
                     options = options, correct = options.indexOf(c.capital),
-                    good = "✅ Riktig! Hovedstaden i ${c.name} er ${c.capital}.",
-                    bad = "💡 Hovedstaden i ${c.name} er ${c.capital}.",
+                    good = t("✅ Riktig! Hovedstaden i ${c.name} er ${c.capital}.", "✅ Correct! The capital of ${c.name} is ${c.capital}."),
+                    bad = t("💡 Hovedstaden i ${c.name} er ${c.capital}.", "💡 The capital of ${c.name} is ${c.capital}."),
                 )
             }
         },
         onAnswer = { _, ok -> if (ok) store.unlockAchievement("hovedstad") },
-        status1P = { "Velg hovedstaden – riktig svar gir 4 ⭐ første gang." },
+        status1P = { t("Velg hovedstaden – riktig svar gir 4 ⭐ første gang.", "Pick the capital – a right answer gives 4 ⭐ the first time.") },
     )
 }
 
@@ -456,8 +457,8 @@ fun CapitalGameScreen() {
 fun PlateMathGameScreen() {
     val store = LocalStore.current
     GameChoiceGame(
-        title = "Skilt-matte", emoji = "🔢",
-        desc = "Regn ut tallene på «bilskiltet»! Alene: hvor mange klarer du? To spillere: dere bytter på – flest riktige vinner.",
+        title = t("Skilt-matte", "Plate maths"), emoji = "🔢",
+        desc = t("Regn ut tallene på «bilskiltet»! Alene: hvor mange klarer du? To spillere: dere bytter på – flest riktige vinner.", "Solve the numbers on the “number plate”! Solo: how many can you get? Two players: take turns – most right wins."),
         rounds1P = 6, rounds2P = 6,
         make = { _ ->
             val op = listOf("+", "−", "×").random()
@@ -479,7 +480,7 @@ fun PlateMathGameScreen() {
             GameChoiceRound(
                 header = "🚗 $x $op $y = ?", style = GameChoiceStyle.PLATE,
                 options = options.map { it.toString() }, correct = options.indexOf(ans),
-                good = "✅ Riktig! Svaret er $ans.", bad = "💡 Svaret er $ans.",
+                good = t("✅ Riktig! Svaret er $ans.", "✅ Correct! The answer is $ans."), bad = t("💡 Svaret er $ans.", "💡 The answer is $ans."),
             )
         },
         onFinish1P = { store.unlockAchievement("skiltmatte") },

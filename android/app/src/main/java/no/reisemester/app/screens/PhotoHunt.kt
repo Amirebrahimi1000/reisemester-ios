@@ -89,22 +89,23 @@ data class PhotoTask(
 )
 
 object PhotoData {
-    val tasks: List<PhotoTask> = listOf(
-        PhotoTask("ukjent-ord", "🔤", "Et skilt med et ord du ikke forstår", null),
-        PhotoTask("kirke", "⛪", "En kirke med løktårn", null),
-        PhotoTask("rar-bygning", "🏰", "Den rareste bygningen du ser", null),
-        PhotoTask("skilt", "🚗", "Et bilskilt fra et annet land", listOf(TravelMode.CAR, TravelMode.BUS)),
-        PhotoTask("stasjon", "🚉", "En togstasjon", listOf(TravelMode.TRAIN, TravelMode.FOOT)),
-        PhotoTask("tog", "🚆", "Et tog – gjerne i fart!", listOf(TravelMode.TRAIN)),
-        PhotoTask("fly", "✈️", "Et fly på himmelen eller bakken", listOf(TravelMode.PLANE)),
-        PhotoTask("flyplass", "🛫", "Noe på flyplassen", listOf(TravelMode.PLANE)),
-        PhotoTask("havn", "⚓", "En havn og en båt", listOf(TravelMode.BOAT)),
-        PhotoTask("bru", "🌉", "Den lengste brua dere krysser", null),
-        PhotoTask("mat", "🍽️", "Noe godt dere spiser", null),
-        PhotoTask("dyr", "🐄", "Et dyr som beiter eller går fritt", null),
-        PhotoTask("utsikt", "🏔️", "Utsikten dere stopper for", null),
-        PhotoTask("familien", "🤳", "Hele familien – smil!", null),
-        PhotoTask("skilter", "🪧", "Et morsomt eller rart skilt", null),
+    /** Getter so the titles follow the chosen language. */
+    val tasks: List<PhotoTask> get() = listOf(
+        PhotoTask("ukjent-ord", "🔤", t("Et skilt med et ord du ikke forstår", "A sign with a word you don't understand"), null),
+        PhotoTask("kirke", "⛪", t("En kirke med løktårn", "A church with an onion dome"), null),
+        PhotoTask("rar-bygning", "🏰", t("Den rareste bygningen du ser", "The weirdest building you can see"), null),
+        PhotoTask("skilt", "🚗", t("Et bilskilt fra et annet land", "A number plate from another country"), listOf(TravelMode.CAR, TravelMode.BUS)),
+        PhotoTask("stasjon", "🚉", t("En togstasjon", "A train station"), listOf(TravelMode.TRAIN, TravelMode.FOOT)),
+        PhotoTask("tog", "🚆", t("Et tog – gjerne i fart!", "A train – moving, if you can!"), listOf(TravelMode.TRAIN)),
+        PhotoTask("fly", "✈️", t("Et fly på himmelen eller bakken", "A plane in the sky or on the ground"), listOf(TravelMode.PLANE)),
+        PhotoTask("flyplass", "🛫", t("Noe på flyplassen", "Something at the airport"), listOf(TravelMode.PLANE)),
+        PhotoTask("havn", "⚓", t("En havn og en båt", "A harbour and a boat"), listOf(TravelMode.BOAT)),
+        PhotoTask("bru", "🌉", t("Den lengste brua dere krysser", "The longest bridge you cross"), null),
+        PhotoTask("mat", "🍽️", t("Noe godt dere spiser", "Something yummy you eat"), null),
+        PhotoTask("dyr", "🐄", t("Et dyr som beiter eller går fritt", "An animal grazing or roaming free"), null),
+        PhotoTask("utsikt", "🏔️", t("Utsikten dere stopper for", "A view you stop to look at"), null),
+        PhotoTask("familien", "🤳", t("Hele familien – smil!", "The whole family – smile!"), null),
+        PhotoTask("skilter", "🪧", t("Et morsomt eller rart skilt", "A funny or strange sign"), null),
     )
 
     fun tasks(mode: TravelMode): List<PhotoTask> = tasks.filter { it.modes == null || mode in it.modes }
@@ -265,22 +266,22 @@ fun PhotoHuntScreen() {
         pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
     }
 
-    Page(title = "Fotojakt", actions = { StarBadge(store.stars) }) {
+    Page(title = t("Fotojakt", "Photo hunt"), actions = { StarBadge(store.stars) }) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             Text(
-                "Ta bilder av ting på reisen. Hvert bilde gir 3 ⭐ og havner i fotodagboka. Bildene blir på telefonen.",
+                t("Ta bilder av ting på reisen. Hvert bilde gir 3 ⭐ og havner i fotodagboka. Bildene blir på telefonen.", "Take photos of things on your trip. Each photo gives 3 ⭐ and goes into the photo diary. The photos stay on the phone."),
                 fontSize = 15.sp, color = Theme.muted,
             )
             val found = tasks.count { store.photo(it.id) != null }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("$found av ${tasks.size} bilder", fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink,
+                Text(t("$found av ${tasks.size} bilder", "$found of ${tasks.size} photos"), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink,
                     modifier = Modifier.weight(1f))
                 if (found > 0) {
                     TextButton(onClick = { showDiary = true }) {
-                        Text("Se fotodagboka", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.alpine)
+                        Text(t("Se fotodagboka", "See the photo diary"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.alpine)
                     }
                 }
             }
@@ -311,13 +312,13 @@ fun PhotoHuntScreen() {
                             Button(
                                 onClick = { shoot(pt) },
                                 colors = ButtonDefaults.buttonColors(containerColor = Theme.alpine, contentColor = Color.White),
-                            ) { Text(if (p == null) "📷 Ta bilde" else "Ta på nytt", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                            ) { Text(if (p == null) t("📷 Ta bilde", "📷 Take photo") else t("Ta på nytt", "Retake"), fontSize = 15.sp, fontWeight = FontWeight.Bold) }
                             TextButton(onClick = { pick(pt) }) {
-                                Text("Velg fra bilder", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.alpine)
+                                Text(t("Velg fra bilder", "Choose from photos"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.alpine)
                             }
                             if (p != null) {
                                 TextButton(onClick = { store.deletePhoto(p) }) {
-                                    Text("Slett", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.bad)
+                                    Text(t("Slett", "Delete"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.bad)
                                 }
                             }
                         }
@@ -350,7 +351,7 @@ private fun PhotoCaptionSheet(task: PhotoTask, data: ByteArray, onDismiss: () ->
         value = withContext(Dispatchers.Default) { photoDecodeBytes(data, 900) }
     }
 
-    Sheet(title = "Fotojakt", onDismiss = onDismiss, cancelLabel = "Avbryt") {
+    Sheet(title = t("Fotojakt", "Photo hunt"), onDismiss = onDismiss, cancelLabel = t("Avbryt", "Cancel")) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -363,14 +364,14 @@ private fun PhotoCaptionSheet(task: PhotoTask, data: ByteArray, onDismiss: () ->
             Text(task.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
             OutlinedTextField(
                 value = caption, onValueChange = { caption = it },
-                placeholder = { Text("Hva er på bildet? (valgfritt)") },
+                placeholder = { Text(t("Hva er på bildet? (valgfritt)", "What's in the photo? (optional)")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = RoundedCornerShape(Theme.radius),
                 colors = parentFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            SignButton("Lagre i fotodagboka (+3 ⭐)") {
+            SignButton(t("Lagre i fotodagboka (+3 ⭐)", "Save to the photo diary (+3 ⭐)")) {
                 if (!saved) {
                     saved = true
                     store.addPhoto(task.id, data, caption.trim())
@@ -386,13 +387,13 @@ private fun PhotoCaptionSheet(task: PhotoTask, data: ByteArray, onDismiss: () ->
 @Composable
 fun PhotoDiarySheet(onDismiss: () -> Unit) {
     val store = LocalStore.current
-    Sheet(title = "Fotodagbok", onDismiss = onDismiss, confirmLabel = "Lukk") {
+    Sheet(title = t("Fotodagbok", "Photo diary"), onDismiss = onDismiss, confirmLabel = t("Lukk", "Close")) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             if (store.progress.photos.isEmpty()) {
-                Text("Ingen bilder ennå.", color = Theme.muted)
+                Text(t("Ingen bilder ennå.", "No photos yet."), color = Theme.muted)
             }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 store.progress.photos.chunked(2).forEach { pair ->

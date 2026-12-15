@@ -60,6 +60,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import no.reisemester.app.core.Reward
+import no.reisemester.app.core.t
 import no.reisemester.app.ui.AvatarBubble
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.Page
@@ -97,9 +98,9 @@ fun PinSheet(title: String, expected: String?, onDismiss: () -> Unit, onSuccess:
     }
 
     val prompt = when {
-        expected != null -> "Skriv inn foreldrekoden"
-        first.isEmpty() -> "Velg en kode på 4 siffer"
-        else -> "Skriv koden en gang til"
+        expected != null -> t("Skriv inn foreldrekoden", "Enter the parent code")
+        first.isEmpty() -> t("Velg en kode på 4 siffer", "Choose a 4-digit code")
+        else -> t("Skriv koden en gang til", "Enter the code again")
     }
 
     fun succeed(code: String) {
@@ -121,17 +122,17 @@ fun PinSheet(title: String, expected: String?, onDismiss: () -> Unit, onSuccess:
         if (entry.length != 4) return
         if (expected != null) {
             if (entry == expected) succeed(entry)
-            else { entry = ""; message = "Feil kode"; shake += 1 }
+            else { entry = ""; message = t("Feil kode", "Wrong code"); shake += 1 }
         } else if (first.isEmpty()) {
             first = entry; entry = ""
         } else if (first == entry) {
             succeed(entry)
         } else {
-            first = ""; entry = ""; message = "Kodene var ikke like. Prøv igjen."; shake += 1
+            first = ""; entry = ""; message = t("Kodene var ikke like. Prøv igjen.", "The codes didn't match. Try again."); shake += 1
         }
     }
 
-    Sheet(title = title, onDismiss = onDismiss, cancelLabel = "Avbryt") {
+    Sheet(title = title, onDismiss = onDismiss, cancelLabel = t("Avbryt", "Cancel")) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -190,12 +191,12 @@ fun RewardsScreen() {
     fun open() { if (store.pin.isEmpty()) createPin = true else gate = true }
 
     Page(
-        title = "Belønninger",
+        title = t("Belønninger", "Rewards"),
         actions = {
             TextButton(onClick = { open() }) {
                 Icon(Icons.Filled.Lock, null, tint = Theme.alpine, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Foreldre", color = Theme.alpine, fontWeight = FontWeight.SemiBold)
+                Text(t("Foreldre", "Parents"), color = Theme.alpine, fontWeight = FontWeight.SemiBold)
             }
         },
     ) {
@@ -211,7 +212,7 @@ fun RewardsScreen() {
                 ) {
                     AvatarBubble(m.avatar, size = 60.dp)
                     Column {
-                        Text("${m.name} har", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
+                        Text(t("${m.name} har", "${m.name} has"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${store.balance(m)}", fontSize = 36.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink)
                             Icon(Icons.Filled.Star, null, tint = Theme.sign)
@@ -219,10 +220,10 @@ fun RewardsScreen() {
                     }
                 }
             }
-            Text("Bytt stjerner mot belønninger. En voksen godkjenner med kode.", fontSize = 15.sp, color = Theme.muted,
+            Text(t("Bytt stjerner mot belønninger. En voksen godkjenner med kode.", "Swap stars for rewards. A grown-up approves with a code."), fontSize = 15.sp, color = Theme.muted,
                 modifier = Modifier.fillMaxWidth())
             if (store.rewards.isEmpty()) {
-                Text("Ingen belønninger ennå. Be en voksen legge til noen i foreldrepanelet.", fontSize = 15.sp, color = Theme.muted,
+                Text(t("Ingen belønninger ennå. Be en voksen legge til noen i foreldrepanelet.", "No rewards yet. Ask a grown-up to add some in the parent panel."), fontSize = 15.sp, color = Theme.muted,
                     modifier = Modifier.padding(20.dp))
             }
             store.rewards.forEach { r ->
@@ -244,11 +245,11 @@ fun RewardsScreen() {
                         onClick = { confirm(r) },
                         enabled = can,
                         colors = ButtonDefaults.buttonColors(containerColor = Theme.alpine, contentColor = Color.White),
-                    ) { Text(if (can) "Løs inn" else "For få ⭐", fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(if (can) t("Løs inn", "Redeem") else t("For få ⭐", "Not enough ⭐"), fontSize = 15.sp, fontWeight = FontWeight.Bold) }
                 }
             }
             if (store.redemptions.isNotEmpty()) {
-                Text("Innløst", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink,
+                Text(t("Innløst", "Redeemed"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
                 store.redemptions.take(8).forEach { h ->
                     val who = store.members.firstOrNull { it.id == h.memberId }
@@ -262,17 +263,17 @@ fun RewardsScreen() {
     }
 
     if (gate) {
-        PinSheet("Foreldrepanel", expected = store.pin, onDismiss = { gate = false }) { showPanel = true }
+        PinSheet(t("Foreldrepanel", "Parent panel"), expected = store.pin, onDismiss = { gate = false }) { showPanel = true }
     }
     if (createPin) {
-        PinSheet("Ny foreldrekode", expected = null, onDismiss = { createPin = false }) { code ->
+        PinSheet(t("Ny foreldrekode", "New parent code"), expected = null, onDismiss = { createPin = false }) { code ->
             store.pin = code
             showPanel = true
         }
     }
     if (showPanel) ParentPanelSheet(onDismiss = { showPanel = false })
     pending?.let { r ->
-        PinSheet("Godkjenn", expected = store.pin, onDismiss = { pending = null }) {
+        PinSheet(t("Godkjenn", "Approve"), expected = store.pin, onDismiss = { pending = null }) {
             store.activeMember?.let { store.redeem(r, it) }
         }
     }
@@ -287,14 +288,14 @@ fun ParentPanelSheet(onDismiss: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var changePin by remember { mutableStateOf(false) }
 
-    Sheet(title = "Foreldrepanel", onDismiss = onDismiss, confirmLabel = "Ferdig") {
+    Sheet(title = t("Foreldrepanel", "Parent panel"), onDismiss = onDismiss, confirmLabel = t("Ferdig", "Done")) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Column(Modifier.fillMaxWidth().signCard().padding(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Oppdrag må godkjennes med kode", fontSize = 17.sp, color = Theme.ink, modifier = Modifier.weight(1f))
+                    Text(t("Oppdrag må godkjennes med kode", "Missions need approval with a code"), fontSize = 17.sp, color = Theme.ink, modifier = Modifier.weight(1f))
                     Switch(
                         checked = store.requireApproval,
                         onCheckedChange = { store.requireApproval = it },
@@ -302,10 +303,10 @@ fun ParentPanelSheet(onDismiss: () -> Unit) {
                     )
                 }
             }
-            Text("Når dette er på, må en voksen skrive koden før et oppdrag blir regnet som gjort.",
+            Text(t("Når dette er på, må en voksen skrive koden før et oppdrag blir regnet som gjort.", "When this is on, a grown-up must enter the code before a mission counts as done."),
                 fontSize = 13.sp, color = Theme.muted, modifier = Modifier.padding(horizontal = 4.dp))
 
-            ParentSectionHeader("Stjernesaldo")
+            ParentSectionHeader(t("Stjernesaldo", "Star balance"))
             Column(Modifier.fillMaxWidth().signCard()) {
                 store.members.forEach { m ->
                     Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -315,7 +316,7 @@ fun ParentPanelSheet(onDismiss: () -> Unit) {
                 }
             }
 
-            ParentSectionHeader("Belønninger")
+            ParentSectionHeader(t("Belønninger", "Rewards"))
             Column(Modifier.fillMaxWidth().signCard()) {
                 store.rewards.forEach { r ->
                     Row(
@@ -325,7 +326,7 @@ fun ParentPanelSheet(onDismiss: () -> Unit) {
                         Text("${r.emoji} ${r.title}", fontSize = 17.sp, color = Theme.ink, modifier = Modifier.weight(1f))
                         Text("${r.cost} ⭐", fontSize = 17.sp, color = Theme.muted)
                         IconButton(onClick = { store.rewards = store.rewards.filterNot { it.id == r.id } }) {
-                            Icon(Icons.Filled.Delete, "Slett", tint = Theme.bad)
+                            Icon(Icons.Filled.Delete, t("Slett", "Delete"), tint = Theme.bad)
                         }
                     }
                 }
@@ -335,13 +336,13 @@ fun ParentPanelSheet(onDismiss: () -> Unit) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.Filled.AddCircle, null, tint = Theme.alpine)
-                    Text("Ny belønning", fontSize = 17.sp, color = Theme.alpine)
+                    Text(t("Ny belønning", "New reward"), fontSize = 17.sp, color = Theme.alpine)
                 }
             }
 
             Spacer(Modifier.height(8.dp))
             Row(Modifier.fillMaxWidth().signCard().clickable { changePin = true }.padding(14.dp)) {
-                Text("Bytt foreldrekode", fontSize = 17.sp, color = Theme.alpine)
+                Text(t("Bytt foreldrekode", "Change parent code"), fontSize = 17.sp, color = Theme.alpine)
             }
             Spacer(Modifier.height(24.dp))
         }
@@ -350,7 +351,7 @@ fun ParentPanelSheet(onDismiss: () -> Unit) {
     if (adding) RewardEditorSheet(reward = null, onDismiss = { adding = false })
     editing?.let { r -> RewardEditorSheet(reward = r, onDismiss = { editing = null }) }
     if (changePin) {
-        PinSheet("Ny foreldrekode", expected = null, onDismiss = { changePin = false }) { store.pin = it }
+        PinSheet(t("Ny foreldrekode", "New parent code"), expected = null, onDismiss = { changePin = false }) { store.pin = it }
     }
 }
 
@@ -370,19 +371,19 @@ fun RewardEditorSheet(reward: Reward?, onDismiss: () -> Unit) {
     val valid = title.trim().isNotEmpty()
 
     Sheet(
-        title = if (reward == null) "Ny belønning" else "Rediger",
+        title = if (reward == null) t("Ny belønning", "New reward") else t("Rediger", "Edit"),
         onDismiss = onDismiss,
-        cancelLabel = "Avbryt",
-        confirmLabel = "Lagre",
+        cancelLabel = t("Avbryt", "Cancel"),
+        confirmLabel = t("Lagre", "Save"),
         confirmEnabled = valid,
         onConfirm = {
-            val t = title.trim()
-            if (t.isNotEmpty()) {
+            val trimmed = title.trim()
+            if (trimmed.isNotEmpty()) {
                 val i = reward?.let { r -> store.rewards.indexOfFirst { it.id == r.id } } ?: -1
                 store.rewards = if (reward != null && i >= 0) {
-                    store.rewards.toMutableList().also { it[i] = Reward(reward.id, emoji, t, cost) }
+                    store.rewards.toMutableList().also { it[i] = Reward(reward.id, emoji, trimmed, cost) }
                 } else {
-                    store.rewards + Reward(UUID.randomUUID().toString(), emoji, t, cost)
+                    store.rewards + Reward(UUID.randomUUID().toString(), emoji, trimmed, cost)
                 }
                 onDismiss()
             }
@@ -392,17 +393,17 @@ fun RewardEditorSheet(reward: Reward?, onDismiss: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            ParentSectionHeader("Hva får de?")
+            ParentSectionHeader(t("Hva får de?", "What do they get?"))
             OutlinedTextField(
                 value = title, onValueChange = { title = it },
-                placeholder = { Text("F.eks. Is ved neste stopp") },
+                placeholder = { Text(t("F.eks. Is ved neste stopp", "E.g. Ice cream at the next stop")) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = RoundedCornerShape(Theme.radius),
                 colors = parentFieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
-            ParentSectionHeader("Symbol")
+            ParentSectionHeader(t("Symbol", "Symbol"))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 emojis.forEach { e ->
                     Box(
@@ -413,15 +414,15 @@ fun RewardEditorSheet(reward: Reward?, onDismiss: () -> Unit) {
                     ) { Text(e, fontSize = 28.sp) }
                 }
             }
-            ParentSectionHeader("Pris")
+            ParentSectionHeader(t("Pris", "Price"))
             Row(Modifier.fillMaxWidth().signCard().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("$cost stjerner", fontSize = 17.sp, color = Theme.ink, modifier = Modifier.weight(1f))
+                Text(t("$cost stjerner", "$cost stars"), fontSize = 17.sp, color = Theme.ink, modifier = Modifier.weight(1f))
                 Row(Modifier.clip(CircleShape).background(Theme.muted.copy(alpha = 0.2f))) {
                     IconButton(onClick = { if (cost > 5) cost = maxOf(5, cost - 5) }, enabled = cost > 5) {
-                        Icon(Icons.Filled.Remove, "Mindre", tint = Theme.ink)
+                        Icon(Icons.Filled.Remove, t("Mindre", "Less"), tint = Theme.ink)
                     }
                     IconButton(onClick = { if (cost < 500) cost = minOf(500, cost + 5) }, enabled = cost < 500) {
-                        Icon(Icons.Filled.Add, "Mer", tint = Theme.ink)
+                        Icon(Icons.Filled.Add, t("Mer", "More"), tint = Theme.ink)
                     }
                 }
             }

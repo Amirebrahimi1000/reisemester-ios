@@ -23,6 +23,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import no.reisemester.app.core.AppData
+import no.reisemester.app.core.Lang
+import no.reisemester.app.core.t
 import kotlin.math.max
 import kotlin.math.min
 
@@ -41,7 +43,10 @@ object EuropeGeo {
     }
     val byId: Map<String, ParsedRegion> by lazy { regions.associateBy { it.id } }
 
-    val names: Map<String, String> = mapOf(
+    /** Short map labels in the chosen language. */
+    val names: Map<String, String> get() = if (Lang.isEnglish) namesEn else namesNo
+
+    val namesNo: Map<String, String> = mapOf(
         "no" to "Norge", "se" to "Sverige", "fi" to "Finland", "dk" to "Danmark", "de" to "Tyskland",
         "nl" to "Nederl.", "be" to "Belgia", "lu" to "Lux.", "fr" to "Frankrike", "ch" to "Sveits",
         "li" to "Liecht.", "at" to "Østerrike", "it" to "Italia", "gb" to "Storbr.", "ie" to "Irland",
@@ -50,6 +55,17 @@ object EuropeGeo {
         "me" to "Monten.", "al" to "Albania", "mk" to "N-Maked.", "gr" to "Hellas", "ro" to "Romania",
         "bg" to "Bulgaria", "ee" to "Estland", "lv" to "Latvia", "lt" to "Litauen", "by" to "Hviteruss.",
         "ua" to "Ukraina", "md" to "Moldova", "is" to "Island", "ma" to "Marokko", "dz" to "Algerie", "tn" to "Tunisia",
+    )
+
+    val namesEn: Map<String, String> = mapOf(
+        "no" to "Norway", "se" to "Sweden", "fi" to "Finland", "dk" to "Denmark", "de" to "Germany",
+        "nl" to "Neth.", "be" to "Belgium", "lu" to "Lux.", "fr" to "France", "ch" to "Switz.",
+        "li" to "Liecht.", "at" to "Austria", "it" to "Italy", "gb" to "UK", "ie" to "Ireland",
+        "es" to "Spain", "pt" to "Portugal", "pl" to "Poland", "cz" to "Czechia", "sk" to "Slovakia",
+        "hu" to "Hungary", "si" to "Slovenia", "hr" to "Croatia", "ba" to "Bosnia", "rs" to "Serbia",
+        "me" to "Monten.", "al" to "Albania", "mk" to "N. Maced.", "gr" to "Greece", "ro" to "Romania",
+        "bg" to "Bulgaria", "ee" to "Estonia", "lv" to "Latvia", "lt" to "Lithuania", "by" to "Belarus",
+        "ua" to "Ukraine", "md" to "Moldova", "is" to "Iceland", "ma" to "Morocco", "dz" to "Algeria", "tn" to "Tunisia",
     )
 
     /** Frames the given countries with neighbours around them. */
@@ -138,13 +154,15 @@ private val SilhouetteFill = Color(0.055f, 0.455f, 0.565f)
 @Composable
 fun CountryMapView(id: String, routeIds: List<String>, modifier: Modifier = Modifier) {
     val crop = EuropeGeo.crop(routeIds)
+    val names = EuropeGeo.names
+    val mapLabel = t("Kart over Europa der landet er markert", "Map of Europe with the country marked")
     val measurer = rememberTextMeasurer()
     Box(modifier, contentAlignment = Alignment.Center) {
         Canvas(
             Modifier
                 .aspectRatio(crop.width / crop.height)
                 .clip(RoundedCornerShape(14.dp))
-                .semantics { contentDescription = "Kart over Europa der landet er markert" },
+                .semantics { contentDescription = mapLabel },
         ) {
             // s converts map units to pixels (Swift's s is in points; density is folded in where Swift used points).
             val s = size.width / crop.width
@@ -160,7 +178,7 @@ fun CountryMapView(id: String, routeIds: List<String>, modifier: Modifier = Modi
                 }
             }
             for (r in EuropeGeo.regions) {
-                val name = EuropeGeo.names[r.id] ?: continue
+                val name = names[r.id] ?: continue
                 if (r.area <= 8f || !crop.contains(r.center)) continue
                 val active = r.id == id
                 val pt = Offset((r.center.x - crop.left) * s, (r.center.y - crop.top - (if (active) 6f else 0f)) * s)
@@ -194,7 +212,7 @@ fun SilhouetteView(id: String, modifier: Modifier = Modifier) {
     val b = r.bbox
     val pad = max(b.width, b.height) * 0.12f
     val box = Rect(b.left - pad, b.top - pad, b.right + pad, b.bottom + pad)
-    Canvas(modifier.semantics { contentDescription = "Landets form" }) {
+    Canvas(modifier.semantics { contentDescription = t("Landets form", "The country's shape") }) {
         val s = min(size.width / box.width, size.height / box.height)
         val ox = (size.width - box.width * s) / 2
         val oy = (size.height - box.height * s) / 2

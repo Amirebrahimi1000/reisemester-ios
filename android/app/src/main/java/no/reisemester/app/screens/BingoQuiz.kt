@@ -58,6 +58,7 @@ import no.reisemester.app.core.Bingo
 import no.reisemester.app.core.BingoCard
 import no.reisemester.app.core.QuizCategory
 import no.reisemester.app.core.QuizQuestion
+import no.reisemester.app.core.t
 import no.reisemester.app.ui.LocalNav
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.Page
@@ -72,7 +73,7 @@ import no.reisemester.app.ui.signCard
 fun BingoListScreen() {
     val store = LocalStore.current
     val nav = LocalNav.current
-    Page("Reisebingo", actions = { StarBadge(store.stars) }) {
+    Page(t("Reisebingo", "Travel bingo"), actions = { StarBadge(store.stars) }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -87,7 +88,7 @@ fun BingoListScreen() {
                     Text(card.flag, fontSize = 34.sp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(card.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                        Text("$done av 16 funnet", fontSize = 15.sp, color = Theme.muted)
+                        Text(t("$done av 16 funnet", "$done of 16 found"), fontSize = 15.sp, color = Theme.muted)
                     }
                     LinearProgressIndicator(
                         progress = { (done / 16f).coerceIn(0f, 1f) },
@@ -112,7 +113,7 @@ fun BingoBoardScreen(card: BingoCard) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text("${marked.size} av 16 funnet", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+            Text(t("${marked.size} av 16 funnet", "${marked.size} of 16 found"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 card.items.withIndex().chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -163,12 +164,12 @@ fun BingoBoardScreen(card: BingoCard) {
                 Modifier.fillMaxWidth().signCard().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Bonusstjerner", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                BonusRow(Icons.Filled.SwapHoriz, "Rad / kolonne", "3 ⭐ (${score.rows + score.cols} klart)")
-                BonusRow(Icons.Filled.NorthEast, "Diagonal", "5 ⭐ (${score.diagonals} klart)")
-                BonusRow(Icons.Filled.GridOn, "Fullt brett", "15 ⭐ ${if (score.fullBoard) "✓" else ""}")
+                Text(t("Bonusstjerner", "Bonus stars"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                BonusRow(Icons.Filled.SwapHoriz, t("Rad / kolonne", "Row / column"), t("3 ⭐ (${score.rows + score.cols} klart)", "3 ⭐ (${score.rows + score.cols} done)"))
+                BonusRow(Icons.Filled.NorthEast, t("Diagonal", "Diagonal"), t("5 ⭐ (${score.diagonals} klart)", "5 ⭐ (${score.diagonals} done)"))
+                BonusRow(Icons.Filled.GridOn, t("Fullt brett", "Full board"), "15 ⭐ ${if (score.fullBoard) "✓" else ""}")
                 if (score.bonus > 0) {
-                    Text("Du har ${score.bonus} bonusstjerner! 🎉", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.good)
+                    Text(t("Du har ${score.bonus} bonusstjerner! 🎉", "You have ${score.bonus} bonus stars! 🎉"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.good)
                 }
             }
         }
@@ -206,7 +207,7 @@ fun QuizListScreen() {
                     Text(cat.flag, fontSize = 34.sp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(cat.title, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                        Text("$done av ${cat.questions.size} besvart", fontSize = 15.sp, color = Theme.muted)
+                        Text(t("$done av ${cat.questions.size} besvart", "$done of ${cat.questions.size} answered"), fontSize = 15.sp, color = Theme.muted)
                     }
                     if (done == cat.questions.size) Icon(Icons.Filled.Verified, null, tint = Theme.good)
                 }
@@ -236,7 +237,7 @@ fun QuizSessionScreen(category: QuizCategory) {
 
         fun choose(i: Int, question: QuizQuestion) {
             factText = question.fact
-            nextLabel = if (index + 1 < questions.size) "Neste" else "Ferdig"
+            nextLabel = if (index + 1 < questions.size) t("Neste", "Next") else t("Ferdig", "Done")
             picked = i
             store.answerQuiz(question.id, i == question.answer)
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -255,8 +256,8 @@ fun QuizSessionScreen(category: QuizCategory) {
                 ) {
                     Text("🎉", fontSize = 64.sp)
                     val right = questions.count { store.progress.quiz[it.id] == true }
-                    Text("$right av ${questions.size} riktige", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink)
-                    SignButton("Spill igjen") { index = 0; picked = null }
+                    Text(t("$right av ${questions.size} riktige", "$right of ${questions.size} correct"), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink)
+                    SignButton(t("Spill igjen", "Play again")) { index = 0; picked = null }
                 }
             } else {
                 LinearProgressIndicator(
@@ -265,7 +266,7 @@ fun QuizSessionScreen(category: QuizCategory) {
                     color = Theme.sign, trackColor = Theme.muted.copy(alpha = 0.25f),
                 )
                 Text(
-                    "Spørsmål ${index + 1} av ${questions.size}",
+                    t("Spørsmål ${index + 1} av ${questions.size}", "Question ${index + 1} of ${questions.size}"),
                     fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.muted,
                 )
                 Text(

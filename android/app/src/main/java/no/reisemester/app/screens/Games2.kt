@@ -65,12 +65,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import no.reisemester.app.core.Country
+import no.reisemester.app.core.Lang
+import no.reisemester.app.core.t
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.SignButton
 import no.reisemester.app.ui.Theme
 import no.reisemester.app.ui.signCard
 import java.text.NumberFormat
-import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.sign
@@ -127,9 +128,11 @@ private val memoryDeck = listOf(
     "🌲", "🍇", "🛵", "🅿️", "⛽", "🗺️", "🚦", "🏖️", "🥨", "🧭", "☀️", "🌈",
 )
 
-private enum class MemoryLevel(val raw: String, val pairs: Int, val cols: Int, val label: String) {
-    LETT("lett", 6, 3, "Lett"),
-    VANSKELIG("vanskelig", 8, 4, "Vanskelig"),
+private enum class MemoryLevel(val raw: String, val pairs: Int, val cols: Int) {
+    LETT("lett", 6, 3),
+    VANSKELIG("vanskelig", 8, 4);
+
+    val label: String get() = if (this == LETT) t("Lett", "Easy") else t("Vanskelig", "Hard")
 }
 
 @Composable
@@ -186,47 +189,47 @@ fun MemoryGameScreen() {
 
     GameHapticOnChange(won) { if (won) GameHaptic.SUCCESS else null }
 
-    GameScreenPage("Husk-spillet") {
+    GameScreenPage(t("Husk-spillet", "Memory game")) {
         val p = players
         val l = level
         if (p == null) {
             GameModePicker(
-                "🧠", "Husk-spillet",
-                "Finn parene! Alene: klar hele brettet. To spillere: finner du et par, får du ett til. Flest par vinner.",
+                "🧠", t("Husk-spillet", "Memory game"),
+                t("Finn parene! Alene: klar hele brettet. To spillere: finner du et par, får du ett til. Flest par vinner.", "Find the pairs! Solo: clear the whole board. Two players: find a pair and you get another go. Most pairs wins."),
             ) { players = it }
         } else if (l == null) {
-            GameBackChip("Antall spillere") { players = null }
+            GameBackChip(t("Antall spillere", "Number of players")) { players = null }
             Column(
                 Modifier.fillMaxWidth().signCard().padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text("🧠", fontSize = 50.sp, lineHeight = 60.sp)
-                Text("Velg vanskelighetsgrad", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                Text(t("Velg vanskelighetsgrad", "Choose difficulty"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
                 MemoryLevel.entries.forEach { lv ->
                     val done = p == 1 && "husk-${lv.raw}" in store.progress.achievements
-                    SignButton("${lv.label} (${lv.pairs} par)${if (done) " ✅" else ""}") { start(lv) }
+                    SignButton(t("${lv.label} (${lv.pairs} par)", "${lv.label} (${lv.pairs} pairs)") + (if (done) " ✅" else "")) { start(lv) }
                 }
             }
         } else {
-            GameBackChip("Nivåer") { level = null }
+            GameBackChip(t("Nivåer", "Levels")) { level = null }
             Column(
                 Modifier.fillMaxWidth().signCard().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    if (p == 1) "Trekk: $moves" else "S1: $a – S2: $b",
+                    if (p == 1) t("Trekk: $moves", "Moves: $moves") else t("S1: $a – S2: $b", "P1: $a – P2: $b"),
                     fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink,
                 )
                 if (p == 2 && !won) {
                     Text(
-                        "Tur: Spiller $current ${if (current == 1) "🔵" else "🔴"}",
+                        t("Tur: Spiller $current", "Turn: Player $current") + (if (current == 1) " 🔵" else " 🔴"),
                         fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.alpine,
                     )
                 }
                 if (won) {
-                    GameBanner(if (p == 1) "🎉 Du klarte det på $moves trekk!" else "${gameWinnerText(a, b)} $a–$b")
+                    GameBanner(if (p == 1) t("🎉 Du klarte det på $moves trekk!", "🎉 You did it in $moves moves!") else "${gameWinnerText(a, b)} $a–$b")
                 }
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     cards.indices.chunked(l.cols).forEach { row ->
@@ -265,7 +268,7 @@ fun MemoryGameScreen() {
                         }
                     }
                 }
-                SignButton(if (won) "🔁 Spill igjen" else "🔀 Stokk om på nytt") { start(l) }
+                SignButton(if (won) t("🔁 Spill igjen", "🔁 Play again") else t("🔀 Stokk om på nytt", "🔀 Shuffle again")) { start(l) }
             }
         }
     }
@@ -295,9 +298,9 @@ fun ReactionGameScreen() {
         else -> Theme.alpineDeep
     }
     val label = when (phase) {
-        ReactionPhase.READY -> "Trykk «Start»"
-        ReactionPhase.WAITING -> "Vent … 🚦"
-        ReactionPhase.GO -> "TRYKK NÅ! ⚡"
+        ReactionPhase.READY -> t("Trykk «Start»", "Tap “Start”")
+        ReactionPhase.WAITING -> t("Vent … 🚦", "Wait … 🚦")
+        ReactionPhase.GO -> t("TRYKK NÅ! ⚡", "TAP NOW! ⚡")
         ReactionPhase.DONE -> result
     }
     val zoneEnabled = phase == ReactionPhase.WAITING || phase == ReactionPhase.GO
@@ -314,7 +317,7 @@ fun ReactionGameScreen() {
     fun tap(p: Int) {
         if (phase == ReactionPhase.WAITING) {
             timer.value?.cancel(); phase = ReactionPhase.DONE
-            result = if (players == 2) "For tidlig! 🏆 Spiller ${if (p == 1) 2 else 1} vinner!" else "For tidlig! Vent på grønt. 🚦"
+            result = if (players == 2) t("For tidlig! 🏆 Spiller ${if (p == 1) 2 else 1} vinner!", "Too early! 🏆 Player ${if (p == 1) 2 else 1} wins!") else t("For tidlig! Vent på grønt. 🚦", "Too early! Wait for green. 🚦")
         } else if (phase == ReactionPhase.GO) {
             if (players == 1) {
                 val ms = ((System.nanoTime() - goTime) / 1_000_000L).toInt()
@@ -322,7 +325,7 @@ fun ReactionGameScreen() {
                 best = minOf(best ?: ms, ms)
                 store.unlockAchievement("reaksjon")
             } else {
-                result = "🏆 Spiller $p vant!"
+                result = t("🏆 Spiller $p vant!", "🏆 Player $p wins!")
             }
             phase = ReactionPhase.DONE
         }
@@ -332,15 +335,15 @@ fun ReactionGameScreen() {
 
     val shape = RoundedCornerShape(Theme.radius)
 
-    GameScreenPage("Reaksjonstest") {
+    GameScreenPage(t("Reaksjonstest", "Reaction test")) {
         val p = players
         if (p == null) {
             GameModePicker(
-                "⚡", "Reaksjonstest",
-                "Trykk så fort du kan når skjermen blir grønn – men ikke for tidlig! To spillere: hvem er raskest?",
+                "⚡", t("Reaksjonstest", "Reaction test"),
+                t("Trykk så fort du kan når skjermen blir grønn – men ikke for tidlig! To spillere: hvem er raskest?", "Tap as fast as you can when the screen turns green – but not too early! Two players: who is fastest?"),
             ) { players = it }
         } else {
-            GameBackChip("Antall spillere") { timer.value?.cancel(); phase = ReactionPhase.READY; players = null }
+            GameBackChip(t("Antall spillere", "Number of players")) { timer.value?.cancel(); phase = ReactionPhase.READY; players = null }
             if (p == 1) {
                 Column(
                     Modifier.fillMaxWidth(),
@@ -362,9 +365,9 @@ fun ReactionGameScreen() {
                             textAlign = TextAlign.Center, modifier = Modifier.padding(16.dp),
                         )
                     }
-                    best?.let { Text("Beste tid: $it ms", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink) }
+                    best?.let { Text(t("Beste tid: $it ms", "Best time: $it ms"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink) }
                     if (phase == ReactionPhase.READY || phase == ReactionPhase.DONE) {
-                        SignButton(if (phase == ReactionPhase.DONE) "🔁 En gang til" else "Start") { arm() }
+                        SignButton(if (phase == ReactionPhase.DONE) t("🔁 En gang til", "🔁 One more time") else "Start") { arm() }
                     }
                 }
             } else {
@@ -386,7 +389,7 @@ fun ReactionGameScreen() {
                                     .gameClickable(enabled = zoneEnabled) { tap(who) },
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text("Spiller $who 👆", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                Text(t("Spiller $who 👆", "Player $who 👆"), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
                             }
                         }
                     }
@@ -396,7 +399,7 @@ fun ReactionGameScreen() {
                         textAlign = TextAlign.Center, modifier = Modifier.heightIn(min = 28.dp),
                     )
                     if (phase == ReactionPhase.READY || phase == ReactionPhase.DONE) {
-                        SignButton(if (phase == ReactionPhase.DONE) "🔁 En gang til" else "Start duell") { arm() }
+                        SignButton(if (phase == ReactionPhase.DONE) t("🔁 En gang til", "🔁 One more time") else t("Start duell", "Start duel")) { arm() }
                     }
                 }
             }
@@ -408,40 +411,44 @@ fun ReactionGameScreen() {
 
 private data class DistanceQ(val q: String, val answer: Double, val unit: String)
 
-private val distancePool = listOf(
-    DistanceQ("Hvor høyt er Alpenes høyeste fjell, Mont Blanc?", 4808.0, "m"),
-    DistanceQ("Hvor høyt er Eiffeltårnet i Paris?", 330.0, "m"),
-    DistanceQ("Hvor lang er togtunnelen gjennom Gotthard i Sveits?", 57.0, "km"),
-    DistanceQ("Hvor mange øyer har Danmark omtrent?", 400.0, "stk"),
-    DistanceQ("Hvor høyt er Danmarks høyeste punkt?", 171.0, "m"),
-    DistanceQ("Hvor mange land er medlemmer i EU?", 27.0, "stk"),
-    DistanceQ("Hvor lang er Gardasjøen fra nord til sør?", 52.0, "km"),
-    DistanceQ("Hvor gammelt er Colosseum i Roma omtrent?", 1950.0, "år"),
-    DistanceQ("Hvor høyt er Sveits sitt berømte fjell Matterhorn?", 4478.0, "m"),
-    DistanceQ("Hvor mange innbyggere bor det i Luxembourg (hele landet)?", 660000.0, "stk"),
-    DistanceQ("Hvor gammelt er tårnet i Pisa omtrent?", 850.0, "år"),
-    DistanceQ("Hvor mange offisielle språk har Sveits?", 4.0, "stk"),
-    DistanceQ("Hvor lang er Norges lengste veitunnel (Lærdalstunnelen)?", 24.0, "km"),
-    DistanceQ("Hvor mange kilometer i timen er fartsgrensen på mange norske motorveier?", 110.0, "km/t"),
-    DistanceQ("Hvor dyp er Gardasjøen på det dypeste?", 346.0, "m"),
-    DistanceQ("Hvor mange land i Europa bruker euro?", 20.0, "stk"),
+private val distancePool: List<DistanceQ> get() = listOf(
+    DistanceQ(t("Hvor høyt er Alpenes høyeste fjell, Mont Blanc?", "How high is Mont Blanc, the highest mountain in the Alps?"), 4808.0, "m"),
+    DistanceQ(t("Hvor høyt er Eiffeltårnet i Paris?", "How tall is the Eiffel Tower in Paris?"), 330.0, "m"),
+    DistanceQ(t("Hvor lang er togtunnelen gjennom Gotthard i Sveits?", "How long is the Gotthard train tunnel in Switzerland?"), 57.0, "km"),
+    DistanceQ(t("Hvor mange øyer har Danmark omtrent?", "About how many islands does Denmark have?"), 400.0, t("stk", "islands")),
+    DistanceQ(t("Hvor høyt er Danmarks høyeste punkt?", "How high is the highest point in Denmark?"), 171.0, "m"),
+    DistanceQ(t("Hvor mange land er medlemmer i EU?", "How many countries are members of the EU?"), 27.0, t("stk", "countries")),
+    DistanceQ(t("Hvor lang er Gardasjøen fra nord til sør?", "How long is Lake Garda from north to south?"), 52.0, "km"),
+    DistanceQ(t("Hvor gammelt er Colosseum i Roma omtrent?", "About how old is the Colosseum in Rome?"), 1950.0, t("år", "years")),
+    DistanceQ(t("Hvor høyt er Sveits sitt berømte fjell Matterhorn?", "How high is the Matterhorn, Switzerland's famous mountain?"), 4478.0, "m"),
+    DistanceQ(t("Hvor mange innbyggere bor det i Luxembourg (hele landet)?", "How many people live in Luxembourg (the whole country)?"), 660000.0, t("stk", "people")),
+    DistanceQ(t("Hvor gammelt er tårnet i Pisa omtrent?", "About how old is the Leaning Tower of Pisa?"), 850.0, t("år", "years")),
+    DistanceQ(t("Hvor mange offisielle språk har Sveits?", "How many official languages does Switzerland have?"), 4.0, t("stk", "languages")),
+    DistanceQ(t("Hvor lang er Norges lengste veitunnel (Lærdalstunnelen)?", "How long is Norway's longest road tunnel (the Lærdal Tunnel)?"), 24.0, "km"),
+    DistanceQ(t("Hvor mange kilometer i timen er fartsgrensen på mange norske motorveier?", "What is the speed limit on many Norwegian motorways, in km per hour?"), 110.0, t("km/t", "km/h")),
+    DistanceQ(t("Hvor dyp er Gardasjøen på det dypeste?", "How deep is Lake Garda at its deepest point?"), 346.0, "m"),
+    DistanceQ(t("Hvor mange land i Europa bruker euro?", "How many countries in Europe use the euro?"), 20.0, t("stk", "countries")),
 )
 
 private fun distanceFmt(v: Double): String =
-    NumberFormat.getNumberInstance(Locale.forLanguageTag("nb-NO")).apply {
+    NumberFormat.getNumberInstance(Lang.locale).apply {
         minimumFractionDigits = 0
         maximumFractionDigits = 2
     }.format(v)
 
-private fun distanceNum(s: String): Double = s.replace(",", ".").toDoubleOrNull() ?: 0.0
+// English uses "," as thousands separator (4,808); Norwegian uses "," as decimal comma.
+private fun distanceNum(s: String): Double {
+    val cleaned = s.replace(" ", "")
+    return (if (Lang.isEnglish) cleaned.replace(",", "") else cleaned.replace(",", ".")).toDoubleOrNull() ?: 0.0
+}
 
 private fun distanceCloseness(g: Double, ans: Double): String {
     val off = abs(g - ans) / ans
     return when {
-        off <= 0.1 -> "Kjempenære! 🎯"
-        off <= 0.3 -> "Ganske nære! 👍"
-        off <= 0.6 -> "Litt bom 😅"
-        else -> "Langt unna 🙈"
+        off <= 0.1 -> t("Kjempenære! 🎯", "Super close! 🎯")
+        off <= 0.3 -> t("Ganske nære! 👍", "Pretty close! 👍")
+        off <= 0.6 -> t("Litt bom 😅", "A bit off 😅")
+        else -> t("Langt unna 🙈", "Way off 🙈")
     }
 }
 
@@ -478,11 +485,11 @@ fun DistanceGameScreen() {
         idx += 1; g1 = ""; g2 = ""; secondTurn = false; revealed = false
     }
     fun result(q: DistanceQ): String {
-        if (players == 1) return "Du gjettet ${distanceFmt(distanceNum(g1))} – ${distanceCloseness(distanceNum(g1), q.answer)}"
+        if (players == 1) return t("Du gjettet ${distanceFmt(distanceNum(g1))} – ${distanceCloseness(distanceNum(g1), q.answer)}", "You guessed ${distanceFmt(distanceNum(g1))} – ${distanceCloseness(distanceNum(g1), q.answer)}")
         val d1 = abs(distanceNum(g1) - q.answer)
         val d2 = abs(distanceNum(g2) - q.answer)
-        val verdict = if (d1 < d2) "🏆 Spiller 1 var nærmest!" else if (d2 < d1) "🏆 Spiller 2 var nærmest!" else "Like nære – uavgjort!"
-        return "Spiller 1: ${distanceFmt(distanceNum(g1))} · Spiller 2: ${distanceFmt(distanceNum(g2))}\n$verdict"
+        val verdict = if (d1 < d2) t("🏆 Spiller 1 var nærmest!", "🏆 Player 1 was closest!") else if (d2 < d1) t("🏆 Spiller 2 var nærmest!", "🏆 Player 2 was closest!") else t("Like nære – uavgjort!", "Just as close – it's a tie!")
+        return t("Spiller 1: ${distanceFmt(distanceNum(g1))} · Spiller 2: ${distanceFmt(distanceNum(g2))}", "Player 1: ${distanceFmt(distanceNum(g1))} · Player 2: ${distanceFmt(distanceNum(g2))}") + "\n$verdict"
     }
 
     // "Klar → spiller 2" moves the keyboard to player 2's field.
@@ -492,15 +499,15 @@ fun DistanceGameScreen() {
 
     val numberKeyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
-    GameScreenPage("Gjett avstanden") {
+    GameScreenPage(t("Gjett avstanden", "Guess the distance")) {
         val p = players
         if (p == null) {
             GameModePicker(
-                "📏", "Gjett avstanden",
-                "Gjett tallet! Alene ser du hvor nære du var. To spillere: den som er nærmest vinner runden.",
+                "📏", t("Gjett avstanden", "Guess the distance"),
+                t("Gjett tallet! Alene ser du hvor nære du var. To spillere: den som er nærmest vinner runden.", "Guess the number! Solo: see how close you got. Two players: the closest one wins the round."),
             ) { start(it) }
         } else if (idx < list.size) {
-            GameBackChip("Antall spillere") { players = null }
+            GameBackChip(t("Antall spillere", "Number of players")) { players = null }
             val q = list[idx]
             Column(
                 Modifier.fillMaxWidth().signCard().padding(18.dp),
@@ -508,34 +515,34 @@ fun DistanceGameScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Spørsmål ${idx + 1}/${list.size}", fontSize = 15.sp, color = Theme.muted)
+                    Text(t("Spørsmål ${idx + 1}/${list.size}", "Question ${idx + 1}/${list.size}"), fontSize = 15.sp, color = Theme.muted)
                     Spacer(Modifier.weight(1f))
-                    if (p == 2) Text("S1: $a – S2: $b", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.muted)
+                    if (p == 2) Text(t("S1: $a – S2: $b", "P1: $a – P2: $b"), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.muted)
                 }
                 Text(q.q, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Theme.ink, textAlign = TextAlign.Center)
                 if (!revealed) {
                     if (p == 1) {
-                        GameTextField(g1, { g1 = it }, "Ditt tall (${q.unit})", numberKeyboard, Modifier.focusRequester(focusRequester))
-                        SignButton("Se svaret", enabled = g1.isNotEmpty()) { revealOne() }
+                        GameTextField(g1, { g1 = it }, t("Ditt tall (${q.unit})", "Your number (${q.unit})"), numberKeyboard, Modifier.focusRequester(focusRequester))
+                        SignButton(t("Se svaret", "Show answer"), enabled = g1.isNotEmpty()) { revealOne() }
                     } else if (!secondTurn) {
-                        Text("Spiller 1 gjetter (spiller 2 ser bort! 🙈)", fontSize = 15.sp, color = Theme.muted)
-                        GameTextField(g1, { g1 = it }, "Spiller 1 (${q.unit})", numberKeyboard, Modifier.focusRequester(focusRequester))
-                        SignButton("Klar → spiller 2", enabled = g1.isNotEmpty()) { secondTurn = true; g2 = "" }
+                        Text(t("Spiller 1 gjetter (spiller 2 ser bort! 🙈)", "Player 1 guesses (player 2, look away! 🙈)"), fontSize = 15.sp, color = Theme.muted)
+                        GameTextField(g1, { g1 = it }, t("Spiller 1 (${q.unit})", "Player 1 (${q.unit})"), numberKeyboard, Modifier.focusRequester(focusRequester))
+                        SignButton(t("Klar → spiller 2", "Ready → player 2"), enabled = g1.isNotEmpty()) { secondTurn = true; g2 = "" }
                     } else {
-                        Text("Spiller 2 gjetter nå! 👀", fontSize = 15.sp, color = Theme.muted)
-                        GameTextField(g2, { g2 = it }, "Spiller 2 (${q.unit})", numberKeyboard, Modifier.focusRequester(focusRequester))
-                        SignButton("Se svaret", enabled = g2.isNotEmpty()) { revealTwo(q) }
+                        Text(t("Spiller 2 gjetter nå! 👀", "Player 2, your turn to guess! 👀"), fontSize = 15.sp, color = Theme.muted)
+                        GameTextField(g2, { g2 = it }, t("Spiller 2 (${q.unit})", "Player 2 (${q.unit})"), numberKeyboard, Modifier.focusRequester(focusRequester))
+                        SignButton(t("Se svaret", "Show answer"), enabled = g2.isNotEmpty()) { revealTwo(q) }
                     }
                 } else {
                     GameFactBox(
                         buildAnnotatedString {
-                            append("Riktig svar: ")
+                            append(t("Riktig svar: ", "Right answer: "))
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${distanceFmt(q.answer)} ${q.unit}") }
                             append("\n")
                             append(result(q))
                         },
                     )
-                    SignButton(if (last) "🔁 Spill igjen" else "Neste →") { next() }
+                    SignButton(if (last) t("🔁 Spill igjen", "🔁 Play again") else t("Neste →", "Next →")) { next() }
                 }
             }
         }
@@ -546,7 +553,20 @@ fun DistanceGameScreen() {
 
 private data class AnagramWord(val word: String, val hint: String)
 
-private val anagramPool = listOf(
+private val anagramPool: List<AnagramWord> get() = if (Lang.isEnglish) anagramPoolEn else anagramPoolNo
+
+private val anagramPoolEn = listOf(
+    AnagramWord("PASSPORT", "You need it to cross borders"), AnagramWord("MOOSE", "King of the forest"),
+    AnagramWord("PIZZA", "Italian dish with cheese and tomato"), AnagramWord("FERRY", "Carries the car across water"),
+    AnagramWord("ALPS", "High mountains you drive through"), AnagramWord("CHOCOLATE", "Switzerland is world-famous for this"),
+    AnagramWord("TUNNEL", "A road through a mountain"), AnagramWord("WAFFLES", "Belgium is famous for these"),
+    AnagramWord("GELATO", "Italian ice cream"), AnagramWord("AUTOBAHN", "German motorway with no speed limit in some places"),
+    AnagramWord("COPENHAGEN", "The capital of Denmark"), AnagramWord("WINDMILL", "Makes power from the wind"),
+    AnagramWord("BAGUETTE", "Long French bread"), AnagramWord("MATTERHORN", "Famous pointy mountain in Switzerland"),
+    AnagramWord("CROISSANT", "Flaky French pastry"), AnagramWord("EIFFEL", "Famous iron tower in Paris"),
+)
+
+private val anagramPoolNo = listOf(
     AnagramWord("GARDASJØEN", "Målet for hele turen"), AnagramWord("ELG", "Skogens konge"),
     AnagramWord("PIZZA", "Italiensk rett med ost og tomat"), AnagramWord("FERJE", "Frakter bilen over vann"),
     AnagramWord("ALPENE", "Høye fjell dere kjører gjennom"), AnagramWord("SJOKOLADE", "Sveits er verdenskjent for dette"),
@@ -603,15 +623,15 @@ fun AnagramGameScreen() {
 
     GameHapticOnChange(solved) { if (solved) GameHaptic.SUCCESS else null }
 
-    GameScreenPage("Vri på ordet") {
+    GameScreenPage(t("Vri på ordet", "Word scramble")) {
         val p = players
         if (p == null) {
             GameModePicker(
-                "🔀", "Vri på ordet",
-                "Bokstavene er stokket – hva blir ordet? Alene, eller to spillere som bytter på (flest riktige vinner).",
+                "🔀", t("Vri på ordet", "Word scramble"),
+                t("Bokstavene er stokket – hva blir ordet? Alene, eller to spillere som bytter på (flest riktige vinner).", "The letters are mixed up – what's the word? Solo, or two players taking turns (most right wins)."),
             ) { start(it) }
         } else if (idx < list.size) {
-            GameBackChip("Antall spillere") { players = null }
+            GameBackChip(t("Antall spillere", "Number of players")) { players = null }
             val w = list[idx]
             Column(
                 Modifier.fillMaxWidth().signCard().padding(18.dp),
@@ -619,20 +639,20 @@ fun AnagramGameScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Ord ${idx + 1}/${list.size}", fontSize = 15.sp, color = Theme.muted)
+                    Text(t("Ord ${idx + 1}/${list.size}", "Word ${idx + 1}/${list.size}"), fontSize = 15.sp, color = Theme.muted)
                     Spacer(Modifier.weight(1f))
-                    if (p == 2) Text("S1: $a – S2: $b", fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.muted)
+                    if (p == 2) Text(t("S1: $a – S2: $b", "P1: $a – P2: $b"), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.muted)
                 }
-                if (p == 2) Text("Tur: Spiller $activePlayer", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.alpine)
+                if (p == 2) Text(t("Tur: Spiller $activePlayer", "Turn: Player $activePlayer"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Theme.alpine)
                 Text(
                     scrambled, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp,
                     color = Theme.ink, textAlign = TextAlign.Center, lineHeight = 42.sp,
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
-                Text("💡 Hint: ${w.hint}", fontSize = 15.sp, color = Theme.muted, textAlign = TextAlign.Center)
+                Text("💡 " + t("Hint", "Clue") + ": ${w.hint}", fontSize = 15.sp, color = Theme.muted, textAlign = TextAlign.Center)
                 if (!solved && !shown) {
                     GameTextField(
-                        guess, { guess = it }, "Skriv ordet …",
+                        guess, { guess = it }, t("Skriv ordet …", "Type the word …"),
                         KeyboardOptions(
                             capitalization = KeyboardCapitalization.Characters,
                             autoCorrectEnabled = false,
@@ -642,20 +662,20 @@ fun AnagramGameScreen() {
                         keyboardActions = KeyboardActions(onDone = { check(w) }),
                     )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SignButton("Sjekk", Modifier.weight(1f), enabled = guess.isNotBlank()) { check(w) }
-                        SignButton("Vis svar", Modifier.weight(1f), tint = Theme.sign, foreground = Theme.alpineDeep) {
+                        SignButton(t("Sjekk", "Check"), Modifier.weight(1f), enabled = guess.isNotBlank()) { check(w) }
+                        SignButton(t("Vis svar", "Show answer"), Modifier.weight(1f), tint = Theme.sign, foreground = Theme.alpineDeep) {
                             shown = true; focusManager.clearFocus()
                         }
                     }
                 } else {
                     GameFactBox(
                         buildAnnotatedString {
-                            append(if (solved) "✅ Riktig! " else "💡 Svaret var: ")
+                            append(if (solved) t("✅ Riktig! ", "✅ Correct! ") else t("💡 Svaret var: ", "💡 The answer was: "))
                             withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(w.word) }
                         },
                     )
                     if (p == 2 && last) Text(gameWinnerText(a, b), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                    SignButton(if (last) "🔁 Nye ord" else "Neste ord →") { next() }
+                    SignButton(if (last) t("🔁 Nye ord", "🔁 New words") else t("Neste ord →", "Next word →")) { next() }
                 }
             }
         }
@@ -666,7 +686,18 @@ fun AnagramGameScreen() {
 
 private const val WORD_SEARCH_SIZE = 10
 
-private val wordSearchPool = listOf(
+private val wordSearchPool: List<String> get() = if (Lang.isEnglish) wordSearchPoolEn else wordSearchPoolNo
+
+// English words: A–Z only, max 10 letters (grid size).
+private val wordSearchPoolEn = listOf(
+    "PIZZA", "ALPS", "FERRY", "MOUNTAIN", "MOOSE", "CHEESE", "TUNNEL", "WAFFLES",
+    "ITALY", "NORWAY", "DENMARK", "GERMANY", "HOLIDAY", "CAMPER", "CHOCOLATE",
+    "LAKE", "MOTORWAY", "SUMMER", "MAP", "PASSPORT", "BRIDGE", "GELATO",
+    "FLAG", "BINGO", "CABIN", "PASTA", "WINDMILL", "BACKPACK",
+    "PILLOW", "TRIP", "SPEED", "BORDER", "EURO", "SUITCASE",
+)
+
+private val wordSearchPoolNo = listOf(
     "PIZZA", "ALPENE", "FERJE", "FJELL", "ELG", "OST", "TUNNEL", "VAFLER",
     "SVEITS", "ITALIA", "NORGE", "DANMARK", "TYSKLAND", "FERIE", "BOBIL",
     "SJOKOLADE", "GARDASJØEN", "MOTORVEI", "SOMMER", "KART", "PASS", "BRO",
@@ -701,7 +732,7 @@ private fun makeWordSearchBoard(): WordSearchBoard {
             break
         }
     }
-    val alphabet = "ABCDEFGHIJKLMNOPRSTUVÆØÅ"
+    val alphabet = if (Lang.isEnglish) "ABCDEFGHIJKLMNOPQRSTUVWXYZ" else "ABCDEFGHIJKLMNOPRSTUVÆØÅ"
     for (r in 0 until n) for (c in 0 until n) if (g[r][c] == ' ') g[r][c] = alphabet.random()
     return WordSearchBoard(g.map { it.toList() }, placed)
 }
@@ -742,14 +773,14 @@ fun WordSearchGameScreen() {
 
     GameHapticOnChange(found.size) { GameHaptic.SUCCESS }
 
-    GameScreenPage("Ordsøk") {
+    GameScreenPage(t("Ordsøk", "Word search")) {
         Column(
             Modifier.fillMaxWidth().signCard().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                "Trykk på første og siste bokstav i et ord. Ordene ligger bortover, nedover og på skrå. Funnet ${found.size}/${words.size}.",
+                t("Trykk på første og siste bokstav i et ord. Ordene ligger bortover, nedover og på skrå. Funnet ${found.size}/${words.size}.", "Tap the first and last letter of a word. Words go across, down and diagonally. Found ${found.size}/${words.size}."),
                 fontSize = 15.sp, color = Theme.muted, modifier = Modifier.fillMaxWidth(),
             )
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -783,8 +814,8 @@ fun WordSearchGameScreen() {
                 }
             }
             GameFlowWords(words, found)
-            if (done) GameBanner("🎉 Alle ordene funnet! +4 ⭐")
-            SignButton("🔀 Nytt brett") { newBoard() }
+            if (done) GameBanner(t("🎉 Alle ordene funnet! +4 ⭐", "🎉 You found all the words! +4 ⭐"))
+            SignButton(t("🔀 Nytt brett", "🔀 New board")) { newBoard() }
         }
     }
 }
@@ -850,13 +881,13 @@ fun RouteOrderGameScreen() {
     GameHapticOnChange(done) { if (done) GameHaptic.SUCCESS else null }
     GameHapticOnChange(wrongId) { if (wrongId != null) GameHaptic.ERROR else null }
 
-    GameScreenPage("Reiseruta") {
+    GameScreenPage(t("Reiseruta", "The route")) {
         Column(
             Modifier.fillMaxWidth().signCard().padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                "Trykk landene i riktig rekkefølge – slik dere kjører fra ${store.activeTrip.from.name} til ${store.activeTrip.to.name}!",
+                t("Trykk landene i riktig rekkefølge – slik dere kjører fra ${store.activeTrip.from.name} til ${store.activeTrip.to.name}!", "Tap the countries in the right order – the way you travel from ${store.activeTrip.from.name} to ${store.activeTrip.to.name}!"),
                 fontSize = 15.sp, color = Theme.muted,
             )
             val trail = "🏁" + placed.mapNotNull { id -> order.firstOrNull { it.id == id }?.let { " → " + it.flag } }.joinToString("") +
@@ -866,8 +897,8 @@ fun RouteOrderGameScreen() {
                 modifier = Modifier.fillMaxWidth().background(Theme.canvas, RoundedCornerShape(14.dp)).padding(12.dp),
             )
             if (done) {
-                GameBanner("🎉 Helt riktig rute! Du kan reisen! +4 ⭐")
-                SignButton("🔁 Prøv igjen") { restart() }
+                GameBanner(t("🎉 Helt riktig rute! Du kan reisen! +4 ⭐", "🎉 Perfect route! You know the trip! +4 ⭐"))
+                SignButton(t("🔁 Prøv igjen", "🔁 Try again")) { restart() }
             } else {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     pool.chunked(2).forEach { row ->

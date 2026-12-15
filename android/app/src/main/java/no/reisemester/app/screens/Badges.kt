@@ -79,8 +79,10 @@ import no.reisemester.app.core.AppData
 import no.reisemester.app.core.Bingo
 import no.reisemester.app.core.Country
 import no.reisemester.app.core.GameStore
+import no.reisemester.app.core.Lang
 import no.reisemester.app.core.appJson
 import no.reisemester.app.core.haversineKm
+import no.reisemester.app.core.t
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.Page
 import no.reisemester.app.ui.Sheet
@@ -91,7 +93,6 @@ import java.io.File
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
@@ -105,7 +106,10 @@ data class BadgeProgress(val cur: Int, val max: Int)
 
 data class BadgeDef(
     val emoji: String,
+    /** Stable Norwegian name, used for id and the stored "seen" keys. Never translate. */
     val name: String,
+    /** Name shown to the player, in the chosen language. */
+    val title: String,
     val done: Boolean,
     val hint: String,
     val progress: BadgeProgress? = null,
@@ -115,6 +119,8 @@ data class BadgeDef(
     /** Tier-aware, so bronze to silver counts as new. */
     val key: String get() = tier?.let { "$name:${it.raw}" } ?: name
 }
+
+private fun goldHint(value: Int, unit: String) = t("Gull! $value $unit 🏆", "Gold! $value $unit 🏆")
 
 private val gameAchievements = listOf(
     "reaksjon", "skiltmatte", "anagram", "avstand", "reiserute", "ordsok", "hovedstad", "husk-lett", "husk-vanskelig",
@@ -128,7 +134,7 @@ val GameStore.bingoLines: Int
 
 val GameStore.badges: List<BadgeDef>
     get() {
-        fun tiered(emoji: String, name: String, value: Int, t: Triple<Int, Int, Int>, unit: String): BadgeDef {
+        fun tiered(emoji: String, name: String, title: String, value: Int, t: Triple<Int, Int, Int>, unit: String): BadgeDef {
             val tier = when {
                 value >= t.third -> Medal.GOLD
                 value >= t.second -> Medal.SILVER
@@ -142,14 +148,14 @@ val GameStore.badges: List<BadgeDef>
                 else -> null
             }
             return BadgeDef(
-                emoji, name, done = value >= t.first,
-                hint = next?.let { "$value/$it $unit" } ?: "Gull! $value $unit 🏆",
+                emoji, name, title, done = value >= t.first,
+                hint = next?.let { "$value/$it $unit" } ?: goldHint(value, unit),
                 progress = BadgeProgress(min(value, t.third), t.third), tier = tier,
             )
         }
-        fun goal(emoji: String, name: String, cur: Int, total: Int, hint: String): BadgeDef {
+        fun goal(emoji: String, name: String, title: String, cur: Int, total: Int, hint: String): BadgeDef {
             val done = total > 0 && cur >= total
-            return BadgeDef(emoji, name, done, if (done) "Klart! ✓" else "$cur/$total · $hint", BadgeProgress(cur, max(total, 1)))
+            return BadgeDef(emoji, name, title, done, if (done) t("Klart! ✓", "Done! ✓") else "$cur/$total · $hint", BadgeProgress(cur, max(total, 1)))
         }
         val p = progress
         val lines = bingoLines
@@ -161,18 +167,18 @@ val GameStore.badges: List<BadgeDef>
         val games = gameAchievements.count { it in p.achievements }
         val st = stars
         return listOf(
-            BadgeDef("🌟", "God start", st >= 1, "Få din første stjerne"),
-            BadgeDef("🧭", "På vei", p.countries.isNotEmpty(), "Besøk ditt første land"),
-            BadgeDef("✨", "Første linje", lines >= 1, "Fullfør én bingolinje"),
-            tiered("❓", "Quizmester", quizCorrect, Triple(10, 25, 50), "riktige"),
-            tiered("🚩", "Flaggekspert", p.flags.size, Triple(5, 12, 20), "flagg"),
-            tiered("📐", "Linjejeger", lines, Triple(3, 10, 25), "linjer"),
-            tiered("📔", "Dagbokskribent", p.journal.size, Triple(1, 3, 7), "sider"),
-            tiered("🎮", "Spillmester", games, Triple(3, 6, 9), "spill"),
-            goal("🌍", "Grensekrysser", p.countries.size, routeCountries.size, "Besøk alle land"),
-            goal("🧩", "Bingomester", cardsDone, cardList.size, "Fullfør alle bingokort"),
-            goal("🚗", "Skiltsamler", gotPlates, routePlates.size, "Samle rute-skilt"),
-            goal("🏖️", "Framme!", min(st, goalStars), goalStars, "Kjør helt fram"),
+            BadgeDef("🌟", "God start", t("God start", "Good start"), st >= 1, t("Få din første stjerne", "Get your first star")),
+            BadgeDef("🧭", "På vei", t("På vei", "On the way"), p.countries.isNotEmpty(), t("Besøk ditt første land", "Visit your first country")),
+            BadgeDef("✨", "Første linje", t("Første linje", "First line"), lines >= 1, t("Fullfør én bingolinje", "Complete one bingo line")),
+            tiered("❓", "Quizmester", t("Quizmester", "Quiz master"), quizCorrect, Triple(10, 25, 50), t("riktige", "correct")),
+            tiered("🚩", "Flaggekspert", t("Flaggekspert", "Flag expert"), p.flags.size, Triple(5, 12, 20), t("flagg", "flags")),
+            tiered("📐", "Linjejeger", t("Linjejeger", "Line hunter"), lines, Triple(3, 10, 25), t("linjer", "lines")),
+            tiered("📔", "Dagbokskribent", t("Dagbokskribent", "Diary writer"), p.journal.size, Triple(1, 3, 7), t("sider", "pages")),
+            tiered("🎮", "Spillmester", t("Spillmester", "Game master"), games, Triple(3, 6, 9), t("spill", "games")),
+            goal("🌍", "Grensekrysser", t("Grensekrysser", "Border crosser"), p.countries.size, routeCountries.size, t("Besøk alle land", "Visit every country")),
+            goal("🧩", "Bingomester", t("Bingomester", "Bingo master"), cardsDone, cardList.size, t("Fullfør alle bingokort", "Complete all bingo cards")),
+            goal("🚗", "Skiltsamler", t("Skiltsamler", "Plate collector"), gotPlates, routePlates.size, t("Samle rute-skilt", "Collect the route's plates")),
+            goal("🏖️", "Framme!", t("Framme!", "We're there!"), min(st, goalStars), goalStars, t("Kjør helt fram", "Go all the way")),
         )
     }
 
@@ -236,7 +242,7 @@ fun BadgesScreen() {
 
     val badges = store.badges
     val earned = badges.filter { it.done }
-    Page("Merker", actions = { StarBadge(store.stars) }) {
+    Page(t("Merker", "Badges"), actions = { StarBadge(store.stars) }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -251,14 +257,14 @@ fun BadgesScreen() {
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Filled.School, null, tint = Theme.alpineDeep, modifier = Modifier.size(26.dp)) }
                 Column(Modifier.weight(1f)) {
-                    Text("Reisediplom", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                    Text("Se og del diplomet ditt", fontSize = 15.sp, color = Theme.muted)
+                    Text(t("Reisediplom", "Travel diploma"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                    Text(t("Se og del diplomet ditt", "See and share your diploma"), fontSize = 15.sp, color = Theme.muted)
                 }
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Theme.muted, modifier = Modifier.size(20.dp))
             }
 
             Text(
-                "🏅 ${earned.size} av ${badges.size} merker",
+                t("🏅 ${earned.size} av ${badges.size} merker", "🏅 ${earned.size} of ${badges.size} badges"),
                 fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink, modifier = Modifier.fillMaxWidth(),
             )
 
@@ -308,7 +314,7 @@ private fun BadgeTile(b: BadgeDef, isNew: Boolean, modifier: Modifier = Modifier
                     Text(it.emoji, fontSize = 20.sp, modifier = Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 6.dp))
                 }
             }
-            Text(b.name, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink, textAlign = TextAlign.Center)
+            Text(b.title, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink, textAlign = TextAlign.Center)
             b.progress?.let { pr ->
                 if (pr.cur < pr.max) {
                     LinearProgressIndicator(
@@ -322,7 +328,7 @@ private fun BadgeTile(b: BadgeDef, isNew: Boolean, modifier: Modifier = Modifier
         }
         if (isNew) {
             Text(
-                "Nytt!", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
+                t("Nytt!", "New!"), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
                 modifier = Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-6).dp)
                     .clip(CircleShape).background(Theme.bad, CircleShape)
                     .padding(horizontal = 8.dp, vertical = 3.dp),
@@ -348,8 +354,16 @@ data class DiplomaData(
 val GameStore.diploma: DiplomaData
     get() {
         val ranks = listOf(
-            Triple(1.0, "Storreisende", "👑"), Triple(0.75, "Reisemester", "🚗"), Triple(0.5, "Eventyrer", "🗺️"),
-            Triple(0.25, "Oppdager", "🧭"), Triple(0.0, "Reisenybegynner", "🌱"),
+            Triple(1.0, t("Storreisende", "Globetrotter"), "👑"), Triple(0.75, t("Reisemester", "Travel Master"), "🚗"),
+            Triple(0.5, t("Eventyrer", "Adventurer"), "🗺️"), Triple(0.25, t("Oppdager", "Explorer"), "🧭"),
+            Triple(0.0, t("Reisenybegynner", "Beginner traveller"), "🌱"),
+        )
+        // Labels are looked up before the local `t` (the trip) below shadows the t() helper.
+        val en = Lang.isEnglish
+        val defaultName = t("Reisende", "Traveller")
+        val statLabels = listOf(
+            t("land besøkt", "countries visited"), t("stjerner", "stars"), t("bingolinjer", "bingo lines"),
+            t("dagboksider", "diary pages"), t("km luftlinje", "km as the crow flies"),
         )
         val st = stars
         val ratio = if (goalStars > 0) st.toDouble() / goalStars.toDouble() else 0.0
@@ -358,17 +372,17 @@ val GameStore.diploma: DiplomaData
         val t = activeTrip
         // Swift's .rounded() rounds half away from zero; distances are never negative, so roundToLong matches.
         val km = haversineKm(t.from.lat, t.from.lon, t.to.lat, t.to.lon).roundToLong()
-        val nb = Locale.forLanguageTag("nb-NO")
+        val loc = Lang.locale
         return DiplomaData(
-            name = playerName.ifEmpty { "Reisende" }, rankEmoji = rank.third, rankTitle = rank.second,
+            name = playerName.ifEmpty { defaultName }, rankEmoji = rank.third, rankTitle = rank.second,
             from = t.from.name, to = t.to.name,
             stats = listOf(
-                "${visited.size}" to "land besøkt", "$st" to "stjerner", "$bingoLines" to "bingolinjer",
-                "${progress.journal.size}" to "dagboksider", NumberFormat.getIntegerInstance(nb).format(km) to "km luftlinje",
+                "${visited.size}" to statLabels[0], "$st" to statLabels[1], "$bingoLines" to statLabels[2],
+                "${progress.journal.size}" to statLabels[3], NumberFormat.getIntegerInstance(loc).format(km) to statLabels[4],
             ),
             stamps = visited,
             medals = badges.filter { it.done }.map { it.emoji + (it.tier?.emoji ?: "") },
-            date = LocalDate.now().format(DateTimeFormatter.ofPattern("d. MMMM yyyy", nb)),
+            date = LocalDate.now().format(DateTimeFormatter.ofPattern(if (en) "d MMMM yyyy" else "d. MMMM yyyy", loc)),
         )
     }
 
@@ -409,11 +423,11 @@ fun DiplomaCard(d: DiplomaData, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text("🎓", fontSize = 46.sp)
-            Text("Reisediplom", fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Serif, color = DipNavy)
+            Text(t("Reisediplom", "Travel diploma"), fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, fontFamily = FontFamily.Serif, color = DipNavy)
             Text("${d.rankEmoji} ${d.rankTitle}", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = DipInk)
             ShrinkText(d.name, 36.sp, 0.5f, TextStyle(fontWeight = FontWeight.ExtraBold, color = DipInk))
             Text(
-                "har vært på biltur fra 🏁 ${d.from} til 🏖️ ${d.to}!",
+                t("har vært på reise fra 🏁 ${d.from} til 🏖️ ${d.to}!", "has been on a journey from 🏁 ${d.from} to 🏖️ ${d.to}!"),
                 fontSize = 15.sp, color = DipInk, textAlign = TextAlign.Center,
             )
             Row(
@@ -480,7 +494,7 @@ fun DiplomaSheet(onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     var sharing by remember { mutableStateOf(false) }
 
-    Sheet(title = "Diplom", onDismiss = onDismiss, confirmLabel = "Lukk") {
+    Sheet(title = t("Diplom", "Diploma"), onDismiss = onDismiss, confirmLabel = t("Lukk", "Close")) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -502,7 +516,7 @@ fun DiplomaSheet(onDismiss: () -> Unit) {
                             runCatching {
                                 val bmp = layer.toImageBitmap().asAndroidBitmap()
                                 val file = withContext(Dispatchers.IO) { saveDiplomaPng(context, bmp) }
-                                shareDiploma(context, file, "Reisediplom – ${data.name}")
+                                shareDiploma(context, file, t("Reisediplom – ${data.name}", "Travel diploma – ${data.name}"))
                             }
                             sharing = false
                         }
@@ -513,7 +527,7 @@ fun DiplomaSheet(onDismiss: () -> Unit) {
             ) {
                 Icon(Icons.Filled.Share, null, tint = Color.White, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Del diplomet", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(t("Del diplomet", "Share the diploma"), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
         }
     }

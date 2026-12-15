@@ -52,8 +52,6 @@ data class Standing(val member: FamilyMember, val raw: Int, val fair: Int)
 
 data class TeamAverage(val avg: Double, val count: Int)
 
-private val nb: Locale = Locale.forLanguageTag("nb-NO")
-
 /**
  * The single source of truth for the app's state. All mutation happens on the
  * main thread (Compose state), and every change is written straight to storage.
@@ -80,7 +78,11 @@ class GameStore(
     private var _language by mutableStateOf(AppLanguage.fromRaw(kv.getString("appLanguage")) ?: AppLanguage.systemDefault())
     var language: AppLanguage
         get() = _language
-        set(v) { Lang.current = v; _language = v; kv.putString("appLanguage", v.raw) }
+        set(v) {
+            Lang.current = v; _language = v; kv.putString("appLanguage", v.raw)
+            // Default rewards follow the language until a parent has saved their own.
+            if (kv.getString("rewards") == null) _rewards = Reward.samples
+        }
 
     private var _hasSeenWelcome by mutableStateOf(kv.getBool("seenWelcome") || !kv.getString("player").isNullOrEmpty())
     var hasSeenWelcome: Boolean
@@ -241,7 +243,7 @@ class GameStore(
     fun togglePlate(code: String) = updateProgress { it.copy(plates = it.plates.toggled(code)) }
 
     fun addJournal(text: String, mood: String, country: String) {
-        val date = today().format(DateTimeFormatter.ofPattern("EEEE d. MMMM", nb))
+        val date = today().format(DateTimeFormatter.ofPattern(if (Lang.isEnglish) "EEEE d MMMM" else "EEEE d. MMMM", Lang.locale))
         val e = JournalEntry(UUID.randomUUID().toString(), date, country, mood, text)
         updateProgress { it.copy(journal = listOf(e) + it.journal) }
     }
@@ -275,7 +277,7 @@ class GameStore(
     /** Saves the JPEG bytes and records the photo, replacing any earlier photo for the same task. */
     fun addPhoto(taskId: String, data: ByteArray, caption: String) {
         val id = UUID.randomUUID().toString()
-        val date = today().format(DateTimeFormatter.ofPattern("d. MMMM", nb))
+        val date = today().format(DateTimeFormatter.ofPattern(if (Lang.isEnglish) "d MMMM" else "d. MMMM", Lang.locale))
         val entry = PhotoEntry(id, taskId, caption, date, activeMemberId)
         // Write the new file first, so a failed write never loses the old photo.
         val target = photoDir?.let { File(it, entry.fileName) } ?: return

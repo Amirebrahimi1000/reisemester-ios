@@ -52,6 +52,7 @@ import no.reisemester.app.core.Country
 import no.reisemester.app.core.Geo
 import no.reisemester.app.core.LocationFetcher
 import no.reisemester.app.core.Speaker
+import no.reisemester.app.core.t
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.Page
 import no.reisemester.app.ui.Sheet
@@ -79,15 +80,15 @@ fun CountriesScreen() {
                     val first = c.id !in store.progress.countries
                     store.checkIn(c.id)
                     store.unlockAchievement("gps-${c.id}")
-                    message = if (first) "Velkommen til ${c.name}! ${c.flag} Du er sjekket inn."
-                    else "Du er i ${c.name} ${c.flag} – allerede sjekket inn."
+                    message = if (first) t("Velkommen til ${c.name}! ${c.flag} Du er sjekket inn.", "Welcome to ${c.name}! ${c.flag} You're checked in.")
+                    else t("Du er i ${c.name} ${c.flag} – allerede sjekket inn.", "You're in ${c.name} ${c.flag} – already checked in.")
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 } else {
-                    message = "Du er utenfor ruta vår akkurat nå. Prøv igjen når dere har krysset en grense!"
+                    message = t("Du er utenfor ruta vår akkurat nå. Prøv igjen når dere har krysset en grense!", "You're outside our route right now. Try again once you've crossed a border!")
                 }
             }
-            LocationFetcher.State.Denied -> message = "Posisjon er avslått. Slå på i Innstillinger, eller sjekk inn manuelt under."
-            LocationFetcher.State.Failed -> message = "Fant ikke posisjonen. Prøv igjen, eller sjekk inn manuelt."
+            LocationFetcher.State.Denied -> message = t("Posisjon er avslått. Slå på i Innstillinger, eller sjekk inn manuelt under.", "Location is turned off. Turn it on in Settings, or check in by hand below.")
+            LocationFetcher.State.Failed -> message = t("Fant ikke posisjonen. Prøv igjen, eller sjekk inn manuelt.", "Couldn't find your position. Try again, or check in by hand.")
             else -> Unit
         }
     }
@@ -107,7 +108,7 @@ fun CountriesScreen() {
     }
 
     val working = fetcher.state == LocationFetcher.State.Working
-    Page("Grenseland", actions = { StarBadge(store.stars) }) {
+    Page(t("Grenseland", "Border countries"), actions = { StarBadge(store.stars) }) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -115,7 +116,7 @@ fun CountriesScreen() {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SignButtonWithIcon(
                     Icons.Filled.LocationOn,
-                    if (working) "Finner posisjonen …" else "📍 Jeg er her nå!",
+                    if (working) t("Finner posisjonen …", "Finding your position…") else t("📍 Jeg er her nå!", "📍 I'm here now!"),
                     enabled = !working,
                 ) {
                     message = ""
@@ -127,7 +128,7 @@ fun CountriesScreen() {
                 }
             }
             Text(
-                "Sjekk inn i hvert land dere kjører gjennom og få 3 ⭐ for hvert!",
+                t("Sjekk inn i hvert land dere kjører gjennom og få 3 ⭐ for hvert!", "Check in to every country you pass through and get 3 ⭐ for each!"),
                 fontSize = 15.sp, color = Theme.muted, modifier = Modifier.fillMaxWidth(),
             )
             store.routeCountries.forEach { c ->
@@ -140,7 +141,7 @@ fun CountriesScreen() {
                     Text(c.flag, fontSize = 40.sp)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(c.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                        Text("Hovedstad: ${c.capital}", fontSize = 15.sp, color = Theme.muted)
+                        Text(t("Hovedstad: ${c.capital}", "Capital: ${c.capital}"), fontSize = 15.sp, color = Theme.muted)
                     }
                     Icon(
                         if (done) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null,
@@ -165,7 +166,7 @@ fun CountryDetailSheet(country: Country, onDismiss: () -> Unit) {
     val done = country.id in store.progress.countries
     var factIndex by remember(country.id) { mutableIntStateOf(Random.nextInt(max(country.facts.size, 1))) }
 
-    Sheet(title = "", onDismiss = onDismiss, confirmLabel = "Lukk") {
+    Sheet(title = "", onDismiss = onDismiss, confirmLabel = t("Lukk", "Close")) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -175,11 +176,11 @@ fun CountryDetailSheet(country: Country, onDismiss: () -> Unit) {
             countryScenes[country.id]?.let { Text(it, fontSize = 34.sp) }
             Text(country.name, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink, textAlign = TextAlign.Center)
             Column(Modifier.fillMaxWidth().signCard()) {
-                InfoRow("Hovedstad", country.capital, Icons.Filled.AccountBalance)
-                InfoRow("Språk", country.language, Icons.Filled.Translate)
-                InfoRow("Valuta", country.currency, Icons.Filled.Euro)
-                InfoRow("Spis", country.eat, Icons.Filled.Restaurant)
-                InfoRow("Skilt", country.plate, Icons.Filled.DirectionsCar)
+                InfoRow(t("Hovedstad", "Capital"), country.capital, Icons.Filled.AccountBalance)
+                InfoRow(t("Språk", "Language"), country.language, Icons.Filled.Translate)
+                InfoRow(t("Valuta", "Currency"), country.currency, Icons.Filled.Euro)
+                InfoRow(t("Spis", "Eat"), country.eat, Icons.Filled.Restaurant)
+                InfoRow(t("Skilt", "Number plate"), country.plate, Icons.Filled.DirectionsCar)
             }
             Column(
                 Modifier.fillMaxWidth().signCard().padding(16.dp),
@@ -189,33 +190,33 @@ fun CountryDetailSheet(country: Country, onDismiss: () -> Unit) {
                 Text(country.hello, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = Theme.alpine, textAlign = TextAlign.Center)
                 Text(country.helloTip, fontSize = 15.sp, color = Theme.muted, textAlign = TextAlign.Center)
             }
-            SignButtonWithIcon(Icons.AutoMirrored.Filled.VolumeUp, "Hør hilsenen", tint = Theme.sign, foreground = Theme.alpineDeep) {
+            SignButtonWithIcon(Icons.AutoMirrored.Filled.VolumeUp, t("Hør hilsenen", "Hear the greeting"), tint = Theme.sign, foreground = Theme.alpineDeep) {
                 Speaker.greet(country)
             }
             Column(
                 Modifier.fillMaxWidth().signCard().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Her ligger ${country.name} i Europa", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                Text(t("Her ligger ${country.name} i Europa", "This is where ${country.name} is in Europe"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
                 CountryMapView(country.id, store.activeTrip.countryIds, Modifier.fillMaxWidth().height(220.dp))
-                Text("Landets form", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                Text(t("Landets form", "The country's shape"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
                 SilhouetteView(country.id, Modifier.fillMaxWidth().height(120.dp))
             }
             Column(
                 Modifier.fillMaxWidth().signCard().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text("Visste du at …", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
+                Text(t("Visste du at …", "Did you know…"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
                 AnimatedContent(factIndex, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "fact") { idx ->
                     Text(
                         country.facts.getOrNull(idx % max(country.facts.size, 1)) ?: "",
                         fontSize = 17.sp, color = Theme.ink, modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                SignButton("Nytt fakta", tint = Theme.sign, foreground = Theme.alpineDeep) { factIndex += 1 }
+                SignButton(t("Nytt fakta", "New fact"), tint = Theme.sign, foreground = Theme.alpineDeep) { factIndex += 1 }
             }
             SignButton(
-                if (done) "Du har sjekket inn ✓" else "Sjekk inn her (+3 ⭐)",
+                if (done) t("Du har sjekket inn ✓", "You're checked in ✓") else t("Sjekk inn her (+3 ⭐)", "Check in here (+3 ⭐)"),
                 tint = if (done) Theme.good else Theme.alpineDeep,
                 enabled = !done,
             ) {
