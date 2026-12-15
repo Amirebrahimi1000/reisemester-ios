@@ -1,0 +1,13 @@
+{{TRIP_EMOJI}} {{TRIP_NAME}} – our journey
+{{FROM}} → {{TO}} · {{DISTANCE_KM}} km
+
+⭐ {{STARS}} stars · Level {{LEVEL_NUMBER}}: {{LEVEL_NAME}}
+🌍 {{COUNTRIES_COUNT}} countries visited {{COUNTRY_FLAGS}}
+❓ {{QUIZ_CORRECT}} of {{QUIZ_ANSWERED}} quiz answers correct
+🔲 {{BINGO_FOUND}} bingo squares · 🚗 {{PLATES_FOUND}} number plates
+🏁 {{MISSIONS_DONE}} missions · ☕ {{PAUSES_DONE}} breaks
+📷 {{PHOTOS_COUNT}} photos · 📔 {{JOURNAL_COUNT}} journal entries
+
+Leaderboard:
+{{STANDINGS_TEXT}}
+Made with Reisemester

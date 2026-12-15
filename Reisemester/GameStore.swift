@@ -31,6 +31,9 @@ final class GameStore {
     var redemptions: [Redemption] { didSet { save(redemptions, key: "redemptions") } }
     var pin: String { didSet { defaults.set(pin, forKey: "parentPin") } }
     var requireApproval: Bool { didSet { defaults.set(requireApproval, forKey: "requireApproval") } }
+    /// Leaderboards imported from other phones by QR: device id -> latest snapshot.
+    /// The only place remote players live; they never touch members, credits or balance.
+    var remoteDevices: [String: RemoteSnapshot] { didSet { save(remoteDevices, key: "remoteDevices") } }
     var celebrateToken = 0
     var toast: Toast?
     private var lastStars = 0
@@ -68,6 +71,7 @@ final class GameStore {
         redemptions = Self.load([Redemption].self, key: "redemptions", from: d) ?? []
         pin = d.string(forKey: "parentPin") ?? ""
         requireApproval = d.bool(forKey: "requireApproval")
+        remoteDevices = Self.load([String: RemoteSnapshot].self, key: "remoteDevices", from: d) ?? [:]
         lastStars = stars
         lastLevel = level.number
     }
@@ -76,6 +80,14 @@ final class GameStore {
         if let raw = d.string(forKey: "appLanguage"), let l = AppLanguage(rawValue: raw) { return l }
         return Locale.preferredLanguages.first?.hasPrefix("en") == true ? .en : .no
     }
+    /// This phone's id in shared leaderboard codes. Created once, on first use.
+    var deviceId: String {
+        if let id = defaults.string(forKey: "deviceId"), !id.isEmpty { return id }
+        let id = UUID().uuidString
+        defaults.set(id, forKey: "deviceId")
+        return id
+    }
+
     private func resync() { lastStars = stars; lastLevel = level.number }
 
     /// Credits each newly earned star item to the active player, and takes a
@@ -174,9 +186,12 @@ final class GameStore {
         if let i = arr.firstIndex(of: v) { arr.remove(at: i) } else { arr.append(v) }
     }
     func addJournal(text: String, mood: String, country: String) {
-        let now = self.now()
+        progress.journal.insert(JournalEntry(id: UUID().uuidString, date: journalDate(now()), country: country, mood: mood, text: text), at: 0)
+    }
+    /// The date format used in the journal (and the trip summary).
+    func journalDate(_ date: Date) -> String {
         let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = Lang.isEnglish ? "EEEE d MMMM" : "EEEE d. MMMM"
-        progress.journal.insert(JournalEntry(id: UUID().uuidString, date: f.string(from: now), country: country, mood: mood, text: text), at: 0)
+        return f.string(from: date)
     }
     func deleteJournal(_ id: String) { progress.journal.removeAll { $0.id == id } }
     func resetTrip() {

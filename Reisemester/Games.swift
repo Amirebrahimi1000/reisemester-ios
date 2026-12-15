@@ -103,6 +103,7 @@ struct GamesView: View {
     }
 
     private var entries: [Entry] {[
+        Entry(id: "lydquiz", emoji: "🎧", title: t("Lydquiz", "Audio quiz"), sub: t("Spørsmål leses høyt – ingen trenger å se på skjermen", "Questions are read aloud – nobody needs to look at the screen"), achievement: nil, view: AnyView(AudioQuizView())),
         Entry(id: "flagg", emoji: "🚩", title: t("Gjett landet", "Guess the country"), sub: t("Hvilket flagg er dette?", "Whose flag is this?"), achievement: nil, view: AnyView(FlagsGame())),
         Entry(id: "hovedstad", emoji: "🏛️", title: t("Hovedstad-spillet", "Capital game"), sub: t("Hvilken by er hovedstaden?", "Which city is the capital?"), achievement: "hovedstad", view: AnyView(CapitalGame())),
         Entry(id: "husk", emoji: "🧠", title: t("Husk-spillet", "Memory game"), sub: t("Finn parene", "Find the pairs"), achievement: "husk-lett", view: AnyView(MemoryGame())),

@@ -199,6 +199,7 @@ private class GameEntry(
 )
 
 private val gameEntries: List<GameEntry> get() = listOf(
+    GameEntry("lydquiz", "🎧", t("Lydquiz", "Audio quiz"), t("Spørsmål leses høyt – ingen trenger å se på skjermen", "Questions are read aloud – nobody needs to look at the screen"), null) { AudioQuizScreen() },
     GameEntry("flagg", "🚩", t("Gjett landet", "Guess the country"), t("Hvilket flagg er dette?", "Whose flag is this?"), null) { FlagsGameScreen() },
     GameEntry("hovedstad", "🏛️", t("Hovedstad-spillet", "Capital game"), t("Hvilken by er hovedstaden?", "Which city is the capital?"), "hovedstad") { CapitalGameScreen() },
     GameEntry("husk", "🧠", t("Husk-spillet", "Memory game"), t("Finn parene", "Find the pairs"), "husk-lett") { MemoryGameScreen() },

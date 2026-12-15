@@ -256,4 +256,278 @@ struct GameStoreTests {
         #expect(AppData.quiz.first?.title == "Norway")
         s.language = .no
     }
+
+    // MARK: Shared leaderboard (QR)
+
+    private func snapshot(_ device: String = "other-phone", t: Int = 1_782_900_000, day: String = "2026-07-01",
+                          members: [RemoteMember]? = nil) -> RemoteSnapshot {
+        RemoteSnapshot(v: 1, d: device, n: "Mamma", t: t, day: day,
+                       m: members ?? [RemoteMember(i: "m1", n: "Ola", a: "🐼", g: 8, td: 10, tt: 30),
+                                      RemoteMember(i: "m2", n: "Mamma", a: "🦉", g: 41, td: 4, tt: 20)])
+    }
+
+    @Test func shareCodeRoundtrip() {
+        let (s, kid, _) = storeWithKidAndAdult(freshDefaults())
+        s.activeMemberId = kid.id; s.toggleMission("m1")
+        let code = s.shareCode()
+        #expect(code.hasPrefix("RM1:"))
+        let decoded = try? ShareCode.decode(code, ownDeviceId: "someone-else").get()
+        #expect(decoded == s.makeShareSnapshot())
+        #expect(decoded?.d == s.deviceId)
+        #expect(decoded?.n == "Ida")
+        #expect(decoded?.day == "2026-07-01")
+        #expect(decoded?.m.count == 2)
+        #expect(decoded?.m.first?.td == 5)
+        #expect(decoded?.m.first?.tt == 5)
+        // A snapshot made elsewhere survives too, with unicode names.
+        let other = snapshot(members: [RemoteMember(i: "x", n: "Åse Ærø", a: "🦄", g: 0, td: 0, tt: 100_000)])
+        #expect((try? ShareCode.decode(ShareCode.encode(other), ownDeviceId: "me").get()) == other)
+    }
+
+    @Test func deviceIdIsCreatedOnceAndPersisted() {
+        let d = freshDefaults()
+        let s = GameStore(defaults: d, now: { Clock().date })
+        let id = s.deviceId
+        #expect(!id.isEmpty)
+        #expect(s.deviceId == id)
+        #expect(GameStore(defaults: d, now: { Clock().date }).deviceId == id)
+        #expect(d.string(forKey: "deviceId") == id)
+    }
+
+    @Test func shareCodeRejectsBadInput() {
+        func decode(_ text: String) -> ShareCode.Failure? {
+            if case .failure(let f) = ShareCode.decode(text, ownDeviceId: "me") { return f }
+            return nil
+        }
+        func code(_ s: RemoteSnapshot) -> String { ShareCode.encode(s) }
+        func member(n: String = "Ola", a: String = "🐼", g: Int = 8, td: Int = 1, tt: Int = 1) -> [RemoteMember] {
+            [RemoteMember(i: "m", n: n, a: a, g: g, td: td, tt: tt)]
+        }
+        #expect(decode(code(snapshot())) == nil)
+        #expect(decode(String(code(snapshot()).dropFirst(4))) == .invalid)          // no prefix
+        #expect(decode("RM2:" + code(snapshot()).dropFirst(4)) == .invalid)         // wrong prefix
+        #expect(decode("RM1:{not json") == .invalid)
+        var v2 = snapshot(); v2.v = 2
+        #expect(decode(code(v2)) == .invalid)
+        #expect(decode(code(snapshot("me"))) == .ownCode)
+        #expect(decode(code(snapshot(" "))) == .invalid)
+        let thirteen = (0..<13).map { RemoteMember(i: "m\($0)", n: "P\($0)", a: "🦊", g: 9, td: 0, tt: 0) }
+        #expect(decode(code(snapshot(members: thirteen))) == .invalid)
+        #expect(decode(code(snapshot(members: Array(thirteen.prefix(12))))) == nil)
+        #expect(decode(code(snapshot(members: member(n: "   ")))) == .invalid)
+        #expect(decode(code(snapshot(members: member(n: String(repeating: "a", count: 31))))) == .invalid)
+        #expect(decode(code(snapshot(members: member(n: String(repeating: "a", count: 30))))) == nil)
+        #expect(decode(code(snapshot(members: member(a: "123456789")))) == .invalid)
+        #expect(decode(code(snapshot(members: member(g: -1)))) == .invalid)
+        #expect(decode(code(snapshot(members: member(g: 121)))) == .invalid)
+        #expect(decode(code(snapshot(members: member(td: -1)))) == .invalid)
+        #expect(decode(code(snapshot(members: member(tt: 100_001)))) == .invalid)
+        #expect(decode(code(snapshot(members: member(a: "🦊🐼🦁🐯🐸🐵🦄🐙")))) == nil)   // 8 characters
+        var blankId = snapshot(); blankId.m[0].i = " "
+        #expect(decode(code(blankId)) == .invalid)
+        var dupId = snapshot(); dupId.m[1].i = dupId.m[0].i
+        #expect(decode(code(dupId)) == .invalid)
+        var negative = snapshot(); negative.t = -1
+        #expect(decode(code(negative)) == .invalid)
+        var noName = snapshot(); noName.n = ""
+        #expect(decode(code(noName)) == .invalid)
+        // Names are stored trimmed.
+        #expect((try? ShareCode.decode(code(snapshot(members: member(n: "  Ola "))), ownDeviceId: "me").get())?.m[0].n == "Ola")
+    }
+
+    @Test func importRejectsOwnCodeAndInvalidWithoutChangingState() {
+        let (s, _, _) = storeWithKidAndAdult(freshDefaults())
+        #expect(s.importShareCode(s.shareCode()) == .ownCode)
+        #expect(s.importShareCode("hello") == .invalid)
+        #expect(s.remoteDevices.isEmpty)
+    }
+
+    @Test func newerSnapshotWinsOlderIsIgnored() {
+        let d = freshDefaults()
+        let (s, _, _) = storeWithKidAndAdult(d)
+        #expect(s.importShareCode(ShareCode.encode(snapshot(t: 100))) == .saved(deviceName: "Mamma"))
+        var older = snapshot(t: 99); older.m[0].tt = 999
+        #expect(s.importShareCode(ShareCode.encode(older)) == .olderIgnored)
+        #expect(s.remoteDevices["other-phone"]?.t == 100)
+        #expect(s.remoteDevices["other-phone"]?.m[0].tt == 30)
+        var same = snapshot(t: 100); same.m[0].tt = 31
+        #expect(s.importShareCode(ShareCode.encode(same)).isSuccess)
+        #expect(s.remoteDevices["other-phone"]?.m[0].tt == 31)
+        var newer = snapshot(t: 101); newer.m[0].tt = 40
+        s.importShareCode(ShareCode.encode(newer))
+        #expect(s.remoteDevices["other-phone"]?.m[0].tt == 40)
+        // Scanning the same code again changes nothing.
+        s.importShareCode(ShareCode.encode(newer))
+        #expect(s.remoteDevices.count == 1)
+        #expect(s.remoteDevices["other-phone"] == newer)
+        // Persisted, and removable.
+        let again = GameStore(defaults: d, now: { Clock().date })
+        #expect(again.remoteDevices["other-phone"] == newer)
+        again.removeRemoteDevice("other-phone")
+        #expect(again.remoteDevices.isEmpty)
+        #expect(GameStore(defaults: d, now: { Clock().date }).remoteDevices.isEmpty)
+    }
+
+    @Test func remoteTodayCountsOnlyOnTheSameDay() {
+        let clock = Clock()
+        let (s, _, _) = storeWithKidAndAdult(freshDefaults(), clock: clock)
+        s.importShareCode(ShareCode.encode(snapshot(day: "2026-07-01")))
+        func ola(_ today: Bool) -> Int? { s.standings(today: today).first { $0.member.name == "Ola" }?.raw }
+        #expect(ola(true) == 10)
+        #expect(ola(false) == 30)
+        clock.date = clock.date.addingTimeInterval(86_400)
+        #expect(ola(true) == 0)
+        #expect(ola(false) == 30)
+    }
+
+    @Test func remotePlayersOnlyInStandingsAndTeams() {
+        let (s, kid, adult) = storeWithKidAndAdult(freshDefaults())
+        s.activeMemberId = kid.id; s.toggleMission("m1")        // Ida raw 5 → fair 8
+        s.activeMemberId = adult.id; s.toggleMission("m2")      // Pappa raw 5 → fair 5
+        s.importShareCode(ShareCode.encode(snapshot()))       // Ola (8) 10 today → 13; Mamma (41) 4 → 4
+
+        let rows = s.standings(today: true)
+        #expect(rows.count == 4)
+        let ola = rows.first { $0.member.name == "Ola" }
+        #expect(ola?.raw == 10)
+        #expect(ola?.fair == 13)
+        #expect(ola?.device == "Mamma")
+        #expect(rows.first { $0.member.id == kid.id }?.device == nil)
+        #expect(rows.first?.member.name == "Ola")
+        #expect(rows.map(\.fair) == [13, 8, 5, 4])
+
+        let kids = s.teamAverage(adults: false, today: true)
+        #expect(kids.count == 2)
+        #expect(kids.avg == 10.5)                            // (8 + 13) / 2
+        let adults = s.teamAverage(adults: true, today: true)
+        #expect(adults.count == 2)
+        #expect(adults.avg == 4.5)                           // (5 + 4) / 2
+        let total = s.teamAverage(adults: false, today: false)
+        #expect(total.avg == 23.5)                           // (8 + Ola total 30 × 1.3 = 39) / 2
+
+        // Never members, never in balance or redeem.
+        #expect(s.members.count == 2)
+        #expect(!s.members.contains { $0.name == "Ola" })
+        #expect(s.balance(kid) == 5)
+        #expect(s.balance(ola!.member) == 0)
+        #expect(!s.redeem(Reward(id: "r", emoji: "🍬", title: "Snacks", cost: 1), for: ola!.member))
+        #expect(s.redemptions.isEmpty)
+        // Not exported again from this phone.
+        #expect(s.makeShareSnapshot().m.map(\.n) == ["Ida", "Pappa"])
+    }
+
+    // MARK: Trip summary
+
+    @Test func summaryTemplatesFillEverythingAndEscapeUserText() {
+        let (s, kid, _) = storeWithKidAndAdult(freshDefaults())
+        s.activeMemberId = kid.id
+        s.checkIn("de"); s.checkIn("no")
+        s.answerQuiz("q1", correct: true); s.answerQuiz("q2", correct: false)
+        s.toggleBingo(cardId: "c", cell: 0); s.toggleBingo(cardId: "c", cell: 1)
+        s.togglePlate("D"); s.toggleMission("m1"); s.completePause("p1")
+        s.addJournal(text: "<b>&", mood: "😀", country: "🇳🇴")
+        s.updateMember(FamilyMember(id: kid.id, name: "Ida \"<x>\" 'y'", avatar: "🦊", age: 6))
+        s.importShareCode(ShareCode.encode(snapshot()))
+
+        for english in [false, true] {
+            let tpl = SummaryTemplate.bundled("html", english: english)
+            #expect(tpl.contains("{{STANDINGS_ROWS}}"))
+            let html = SummaryTemplate.html(tpl, s.summaryData())
+            #expect(!html.contains("{{"))
+            #expect(html.contains("<p>&lt;b&gt;&amp;</p>"))
+            #expect(!html.contains("<b>&"))
+            #expect(html.contains("Ida &quot;&lt;x&gt;&quot; &#39;y&#39;"))
+            #expect(html.contains("🇳🇴 🇩🇪"))                       // route order, not check-in order
+            #expect(html.contains("<b>1/2</b>"))
+            #expect(html.contains("<td class=\"num\">"))
+
+            let txtTpl = SummaryTemplate.bundled("txt", english: english)
+            let txt = SummaryTemplate.text(txtTpl, s.summaryData())
+            #expect(!txt.contains("{{"))
+            #expect(txt.contains("1. 🐼 Ola – 13 ⭐\n") == false)   // standings are total
+            #expect(txt.contains("1. 🐼 Ola – 39 ⭐\n"))
+        }
+        let d = s.summaryData()
+        #expect(d.distanceKm == Int(haversineKm(59.21, 9.61, 45.44, 10.56).rounded()))
+        #expect(d.countriesCount == 2)
+        #expect(d.quizCorrect == 1 && d.quizAnswered == 2)
+        #expect(d.bingoFound == 2 && d.platesFound == 1 && d.missionsDone == 1 && d.pausesDone == 1)
+        #expect(d.journalCount == 1 && d.photosCount == 0)
+        #expect(d.standings.map(\.rank) == [1, 2, 3, 4])
+        #expect(d.date == s.progress.journal[0].date)
+    }
+
+    @Test func summaryFillIsSinglePassAndEmptyListsAreEmpty() {
+        #expect(SummaryTemplate.fill("a{{X}}b{{UNKNOWN}}c", ["X": "{{X}}"]) == "a{{X}}bc")
+        #expect(SummaryTemplate.escape("&<>\"'") == "&amp;&lt;&gt;&quot;&#39;")
+        let html = SummaryTemplate.html("[{{STANDINGS_ROWS}}][{{PHOTOS_HTML}}][{{JOURNAL_HTML}}]", SummaryData())
+        #expect(html == "[][][]")
+        var d = SummaryData()
+        d.photos = (0..<15).map { .init(jpegBase64: "AA", caption: "c\($0) <i>") }
+        let photos = SummaryTemplate.html("{{PHOTOS_HTML}}", d)
+        #expect(photos.components(separatedBy: "<figure>").count - 1 == 12)
+        #expect(photos.contains("<figcaption>c0 &lt;i&gt;</figcaption>"))
+    }
+
+    // MARK: Audio quiz
+
+    @Test func audioQuizPicksTenRouteQuestions() {
+        let (s, _, _) = storeWithKidAndAdult(freshDefaults())
+        let allowed = Set(s.quizCategories.flatMap(\.questions).map(\.id))
+        #expect(allowed.count > 10)
+        let picked = AudioQuizSequencer.pickQuestions(from: s.quizCategories)
+        #expect(picked.count == 10)
+        #expect(Set(picked.map(\.id)).count == 10)
+        #expect(picked.allSatisfy { allowed.contains($0.id) })
+        let routeIds = Set(s.routeIds)
+        #expect(picked.allSatisfy { $0.countryIds == nil || !Set($0.countryIds!).isDisjoint(with: routeIds) })
+        // Short routes give what there is.
+        let few = [QuizCategory(id: "c", title: "C", flag: "", questions: Array(picked.prefix(3)), countryIds: nil)]
+        #expect(AudioQuizSequencer.pickQuestions(from: few).count == 3)
+    }
+
+    @Test func audioQuizSequenceAndStaleCallbacks() {
+        let q1 = QuizQuestion(id: "1", q: "Hva?", options: ["Oslo", "Bergen", "Roma", "Bern"], answer: 1, fact: "Fakta.", countryIds: nil)
+        let q2 = QuizQuestion(id: "2", q: "Hvor?", options: ["A1", "B1", "C1", "D1"], answer: 0, fact: "Mer.", countryIds: nil)
+        var s = AudioQuizSequencer(questions: [q1, q2])
+        var c = s.start()
+        #expect(c.step == .speak("Spørsmål 1. Hva?"))
+        c = s.stepFinished(generation: c.generation)!
+        #expect(c.step == .speak("A: Oslo. B: Bergen. C: Roma. D: Bern."))
+        c = s.stepFinished(generation: c.generation)!
+        #expect(c.step == .wait(8))
+        #expect(s.phase == .thinking)
+        // A stale callback (older generation) is ignored.
+        #expect(s.stepFinished(generation: c.generation - 1) == nil)
+        #expect(s.phase == .thinking)
+        c = s.stepFinished(generation: c.generation)!
+        #expect(c.step == .speak("Svaret er B: Bergen. Fakta."))
+        c = s.stepFinished(generation: c.generation)!
+        #expect(c.step == .wait(2))
+        c = s.stepFinished(generation: c.generation)!
+        #expect(c.step == .speak("Spørsmål 2. Hvor?"))
+
+        // Repeat reads the current question again; the old callback no longer counts.
+        let old = c.generation
+        c = s.repeatQuestion()
+        #expect(c.step == .speak("Spørsmål 2. Hvor?"))
+        #expect(s.stepFinished(generation: old) == nil)
+
+        // Pause ignores the in-flight callback; resume redoes the current part.
+        let beforePause = c.generation
+        s.pause()
+        #expect(s.isPaused)
+        #expect(s.stepFinished(generation: beforePause) == nil)
+        c = s.resume()
+        #expect(c.step == .speak("Spørsmål 2. Hvor?"))
+
+        // Next past the last question finishes the round.
+        c = s.next()
+        #expect(s.phase == .finished)
+        #expect(c.step == .speak("Det var siste spørsmål. Godt jobbet!"))
+        c = s.stepFinished(generation: c.generation)!
+        #expect(c.step == .none)
+        #expect(!s.isRunning)
+        #expect(s.stepFinished(generation: c.generation) == nil)
+    }
 }

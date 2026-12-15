@@ -18,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -30,6 +31,11 @@ import no.reisemester.app.core.t
 
 val LocalStore = staticCompositionLocalOf<GameStore> { error("GameStore not provided") }
 val LocalNav = staticCompositionLocalOf<Navigator> { error("Navigator not provided") }
+/**
+ * False while a page is kept composed but hidden (another tab or a page on top), so
+ * screens that make sound or keep the screen on can pause.
+ */
+val LocalPageVisible = compositionLocalOf { true }
 
 /**
  * A push/pop stack per tab, the Compose counterpart of SwiftUI's

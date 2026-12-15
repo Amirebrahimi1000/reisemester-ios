@@ -86,7 +86,7 @@ struct IntroView: View {
                         }
                     }.padding(.horizontal, 24)
                 }
-                Stepper(t("Alder", "Age") + ": \(age) " + t("år", "years"), value: $age, in: 3...99)
+                Stepper(t("Alder: \(age) år", "Age: \(age) years"), value: $age, in: 3...99)
                     .foregroundStyle(Theme.ink).padding(.horizontal, 24)
                 Button(t("Start reisen! 🎉", "Start the journey! 🎉"), action: start)
                     .buttonStyle(SignButtonStyle())

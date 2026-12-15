@@ -15,7 +15,7 @@ struct HomeView: View {
                 routeMeter
                 nextUpCard
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    NavigationLink { GamesView() } label: { tile("gamecontroller.fill", t("Spill", "Games"), t("9 spill", "9 games"), Theme.coral) }
+                    NavigationLink { GamesView() } label: { tile("gamecontroller.fill", t("Spill", "Games"), t("10 spill", "10 games"), Theme.coral) }
                     NavigationLink { LeaderboardView() } label: { tile("trophy.fill", t("Poengtavle", "Leaderboard"), t("Dagens vinner", "Today's winner"), Theme.grape) }
                     NavigationLink { CountriesView() } label: { tile("globe.europe.africa.fill", t("Land", "Countries"), "\(store.progress.countries.count) \(t("av", "of")) \(store.routeCountries.count)", Theme.mint) }
                     NavigationLink { BadgesView() } label: { tile("rosette", t("Merker", "Badges"), "\(store.badges.filter(\.done).count) \(t("av", "of")) \(store.badges.count)", Theme.sign, dark: true, badge: store.hasNewBadges) }

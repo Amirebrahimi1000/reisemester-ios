@@ -113,7 +113,7 @@ fun HomeScreen() {
 
             val badges = store.badges
             val tiles = listOf<@Composable (Modifier) -> Unit>(
-                { m -> Tile(m, Icons.Filled.SportsEsports, t("Spill", "Games"), t("9 spill", "9 games"), Theme.coral) { nav.push { GamesScreen() } } },
+                { m -> Tile(m, Icons.Filled.SportsEsports, t("Spill", "Games"), t("10 spill", "10 games"), Theme.coral) { nav.push { GamesScreen() } } },
                 { m -> Tile(m, Icons.Filled.EmojiEvents, t("Poengtavle", "Leaderboard"), t("Dagens vinner", "Today's winner"), Theme.grape) { nav.push { LeaderboardScreen() } } },
                 { m -> Tile(m, Icons.Filled.Public, t("Land", "Countries"), "${store.progress.countries.size} ${t("av", "of")} ${store.routeCountries.size}", Theme.mint) { nav.push { CountriesScreen() } } },
                 { m ->

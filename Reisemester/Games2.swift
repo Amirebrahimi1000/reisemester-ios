@@ -340,7 +340,7 @@ struct AnagramGame: View {
     private static let poolEn: [W] = [
         W(word: "PASSPORT", hint: "You need it to cross borders"), W(word: "MOOSE", hint: "King of the forest"),
         W(word: "PIZZA", hint: "Italian dish with cheese and tomato"), W(word: "FERRY", hint: "Carries the car across water"),
-        W(word: "ALPS", hint: "High mountains you drive through"), W(word: "CHOCOLATE", hint: "Switzerland is world-famous for this"),
+        W(word: "ALPS", hint: "The highest mountains in central Europe"), W(word: "CHOCOLATE", hint: "Switzerland is world-famous for this"),
         W(word: "TUNNEL", hint: "A road through a mountain"), W(word: "WAFFLES", hint: "Belgium is famous for these"),
         W(word: "GELATO", hint: "Italian ice cream"), W(word: "AUTOBAHN", hint: "German motorway with no speed limit in some places"),
         W(word: "COPENHAGEN", hint: "The capital of Denmark"), W(word: "WINDMILL", hint: "Makes power from the wind"),
@@ -348,9 +348,9 @@ struct AnagramGame: View {
         W(word: "CROISSANT", hint: "Flaky French pastry"), W(word: "EIFFEL", hint: "Famous iron tower in Paris"),
     ]
     private static let poolNo: [W] = [
-        W(word: "GARDASJØEN", hint: "Målet for hele turen"), W(word: "ELG", hint: "Skogens konge"),
+        W(word: "INNSJØ", hint: "Mye ferskvann med land rundt"), W(word: "ELG", hint: "Skogens konge"),
         W(word: "PIZZA", hint: "Italiensk rett med ost og tomat"), W(word: "FERJE", hint: "Frakter bilen over vann"),
-        W(word: "ALPENE", hint: "Høye fjell dere kjører gjennom"), W(word: "SJOKOLADE", hint: "Sveits er verdenskjent for dette"),
+        W(word: "ALPENE", hint: "De høyeste fjellene midt i Europa"), W(word: "SJOKOLADE", hint: "Sveits er verdenskjent for dette"),
         W(word: "TUNNEL", hint: "Vei gjennom et fjell"), W(word: "VAFLER", hint: "Belgia er kjent for disse"),
         W(word: "GELATO", hint: "Italiensk is"), W(word: "AUTOBAHN", hint: "Tysk motorvei uten fartsgrense enkelte steder"),
         W(word: "KØBENHAVN", hint: "Danmarks hovedstad"), W(word: "VINDMØLLE", hint: "Lager strøm av vind"),
@@ -456,7 +456,7 @@ struct WordSearchGame: View {
                                  "PILLOW", "TRIP", "SPEED", "BORDER", "EURO", "SUITCASE"]
     private static let poolNo = ["PIZZA", "ALPENE", "FERJE", "FJELL", "ELG", "OST", "TUNNEL", "VAFLER",
                                "SVEITS", "ITALIA", "NORGE", "DANMARK", "TYSKLAND", "FERIE", "BOBIL",
-                               "SJOKOLADE", "GARDASJØEN", "MOTORVEI", "SOMMER", "KART", "PASS", "BRO",
+                               "SJOKOLADE", "INNSJØ", "MOTORVEI", "SOMMER", "KART", "PASS", "BRO",
                                "GELATO", "FLAGG", "BINGO", "KABIN", "PASTA", "VINDMØLLE",
                                "SEKK", "PUTE", "REISE", "FART", "GRENSE", "KRONER"]
     private struct Pos: Hashable { var r: Int; var c: Int }

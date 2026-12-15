@@ -558,7 +558,7 @@ private val anagramPool: List<AnagramWord> get() = if (Lang.isEnglish) anagramPo
 private val anagramPoolEn = listOf(
     AnagramWord("PASSPORT", "You need it to cross borders"), AnagramWord("MOOSE", "King of the forest"),
     AnagramWord("PIZZA", "Italian dish with cheese and tomato"), AnagramWord("FERRY", "Carries the car across water"),
-    AnagramWord("ALPS", "High mountains you drive through"), AnagramWord("CHOCOLATE", "Switzerland is world-famous for this"),
+    AnagramWord("ALPS", "The highest mountains in central Europe"), AnagramWord("CHOCOLATE", "Switzerland is world-famous for this"),
     AnagramWord("TUNNEL", "A road through a mountain"), AnagramWord("WAFFLES", "Belgium is famous for these"),
     AnagramWord("GELATO", "Italian ice cream"), AnagramWord("AUTOBAHN", "German motorway with no speed limit in some places"),
     AnagramWord("COPENHAGEN", "The capital of Denmark"), AnagramWord("WINDMILL", "Makes power from the wind"),
@@ -567,9 +567,9 @@ private val anagramPoolEn = listOf(
 )
 
 private val anagramPoolNo = listOf(
-    AnagramWord("GARDASJØEN", "Målet for hele turen"), AnagramWord("ELG", "Skogens konge"),
+    AnagramWord("INNSJØ", "Mye ferskvann med land rundt"), AnagramWord("ELG", "Skogens konge"),
     AnagramWord("PIZZA", "Italiensk rett med ost og tomat"), AnagramWord("FERJE", "Frakter bilen over vann"),
-    AnagramWord("ALPENE", "Høye fjell dere kjører gjennom"), AnagramWord("SJOKOLADE", "Sveits er verdenskjent for dette"),
+    AnagramWord("ALPENE", "De høyeste fjellene midt i Europa"), AnagramWord("SJOKOLADE", "Sveits er verdenskjent for dette"),
     AnagramWord("TUNNEL", "Vei gjennom et fjell"), AnagramWord("VAFLER", "Belgia er kjent for disse"),
     AnagramWord("GELATO", "Italiensk is"), AnagramWord("AUTOBAHN", "Tysk motorvei uten fartsgrense enkelte steder"),
     AnagramWord("KØBENHAVN", "Danmarks hovedstad"), AnagramWord("VINDMØLLE", "Lager strøm av vind"),
@@ -700,7 +700,7 @@ private val wordSearchPoolEn = listOf(
 private val wordSearchPoolNo = listOf(
     "PIZZA", "ALPENE", "FERJE", "FJELL", "ELG", "OST", "TUNNEL", "VAFLER",
     "SVEITS", "ITALIA", "NORGE", "DANMARK", "TYSKLAND", "FERIE", "BOBIL",
-    "SJOKOLADE", "GARDASJØEN", "MOTORVEI", "SOMMER", "KART", "PASS", "BRO",
+    "SJOKOLADE", "INNSJØ", "MOTORVEI", "SOMMER", "KART", "PASS", "BRO",
     "GELATO", "FLAGG", "BINGO", "KABIN", "PASTA", "VINDMØLLE",
     "SEKK", "PUTE", "REISE", "FART", "GRENSE", "KRONER",
 )

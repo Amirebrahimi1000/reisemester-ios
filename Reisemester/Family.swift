@@ -8,6 +8,8 @@ nonisolated struct FamilyMember: Codable, Identifiable, Hashable, Sendable {
     var isAdult: Bool { age >= 18 }
     /// Younger players get a bonus so a 6-year-old and a 10-year-old compete on equal terms.
     var factor: Double { age < 7 ? 1.6 : age < 10 ? 1.3 : age < 13 ? 1.1 : 1.0 }
+    /// Fair points from raw points. The one formula, for local and remote players alike.
+    func fair(_ raw: Int) -> Int { Int((Double(raw) * factor).rounded()) }
 }
 
 let avatarChoices = ["🦊", "🐼", "🦁", "🐯", "🐸", "🐵", "🦄", "🐙", "🐶", "🐱", "🦖", "🐰", "🐻", "🐧", "🦉", "🐢", "🚀", "⚽️", "🌈", "🍕"]
@@ -42,17 +44,20 @@ extension GameStore {
         return max(0, legacy + earned)
     }
     func fairPoints(_ m: FamilyMember, today: Bool) -> Int {
-        Int((Double(rawPoints(m, today: today)) * m.factor).rounded())
+        m.fair(rawPoints(m, today: today))
     }
-    func standings(today: Bool) -> [(member: FamilyMember, raw: Int, fair: Int)] {
-        members.map { ($0, rawPoints($0, today: today), fairPoints($0, today: today)) }
-            .sorted { $0.fair > $1.fair }
+    /// Everyone on the leaderboard: this phone's players (from credits) plus players
+    /// imported from other phones (`device` is then the other phone's name).
+    func standings(today: Bool) -> [(member: FamilyMember, raw: Int, fair: Int, device: String?)] {
+        let local = members.map { (member: $0, raw: rawPoints($0, today: today), fair: fairPoints($0, today: today), device: String?.none) }
+        let remote = remotePlayers(today: today).map { (member: $0.member, raw: $0.raw, fair: $0.member.fair($0.raw), device: Optional($0.device)) }
+        return (local + remote).sorted { $0.fair > $1.fair }
     }
     /// Average fair points per player, so a team with more players is not favoured.
     func teamAverage(adults: Bool, today: Bool) -> (avg: Double, count: Int) {
-        let t = members.filter { $0.isAdult == adults }
+        let t = standings(today: today).filter { $0.member.isAdult == adults }
         guard !t.isEmpty else { return (0, 0) }
-        return (Double(t.reduce(0) { $0 + fairPoints($1, today: today) }) / Double(t.count), t.count)
+        return (Double(t.reduce(0) { $0 + $1.fair }) / Double(t.count), t.count)
     }
 }
 
@@ -177,6 +182,7 @@ struct LeaderboardView: View {
     @Environment(GameStore.self) private var store
     @State private var today = true
     @State private var showWho = false
+    @State private var showShare = false
 
     var body: some View {
         let rows = store.standings(today: today)
@@ -192,10 +198,11 @@ struct LeaderboardView: View {
                         HStack(spacing: 12) {
                             Text(i == 0 && r.fair > 0 ? "🥇" : i == 1 && r.fair > 0 ? "🥈" : i == 2 && r.fair > 0 ? "🥉" : "\(i + 1)")
                                 .font(.title3.weight(.heavy)).frame(width: 32)
-                            AvatarBubble(avatar: r.member.avatar, size: 44, tint: tint(r.member))
+                            AvatarBubble(avatar: r.member.avatar, size: 44, tint: r.device == nil ? tint(r.member) : Theme.muted)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(r.member.name).font(.headline)
                                 Text(r.member.isAdult ? t("Voksne", "Grown-ups") : t("Barna", "Kids")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
+                                if let device = r.device { Text("📱 \(device)").font(.caption.weight(.semibold)).foregroundStyle(Theme.muted) }
                             }
                             Spacer()
                             VStack(alignment: .trailing, spacing: 1) {
@@ -211,8 +218,12 @@ struct LeaderboardView: View {
             }.padding(20)
         }
         .screenBackground().navigationTitle(t("Poengtavle", "Leaderboard"))
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(t("Spillere", "Players"), systemImage: "person.2.fill") { showWho = true } } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Button(t("Del", "Share"), systemImage: "qrcode") { showShare = true } }
+            ToolbarItem(placement: .topBarTrailing) { Button(t("Spillere", "Players"), systemImage: "person.2.fill") { showWho = true } }
+        }
         .sheet(isPresented: $showWho) { WhoPlaysSheet() }
+        .sheet(isPresented: $showShare) { CombineBoardsSheet() }
     }
 
     private func tint(_ m: FamilyMember) -> Color {
@@ -220,7 +231,7 @@ struct LeaderboardView: View {
         return Theme.palette[i % Theme.palette.count]
     }
 
-    @ViewBuilder private func winnerCard(_ top: (member: FamilyMember, raw: Int, fair: Int)?) -> some View {
+    @ViewBuilder private func winnerCard(_ top: (member: FamilyMember, raw: Int, fair: Int, device: String?)?) -> some View {
         VStack(spacing: 8) {
             if let top, top.fair > 0 {
                 Text(today ? t("🏆 Dagens vinner", "🏆 Today's winner") : t("🏆 Størst totalt", "🏆 Top overall")).font(.headline.weight(.heavy))

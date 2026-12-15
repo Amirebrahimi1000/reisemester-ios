@@ -34,3 +34,15 @@ samme innholdsfilene i `Reisemester/Resources/` som iPhone-appen.
    `cd android && ./gradlew assembleDebug`
 2. APK-filen havner i `android/app/build/outputs/apk/debug/app-debug.apk`.
 3. Enhetstester for poeng og stjerner: `./gradlew testDebugUnitTest`
+
+## Holde iPhone og Android like
+
+- `docs/feature-spec.md` beskriver hvordan funksjonene skal virke. Beskriv nye funksjoner der først, og lag dem så i begge appene.
+- Innhold (quiz, bingo, oppdrag, maler for reiseoppsummeringen) ligger bare i `Reisemester/Resources/` og brukes av begge appene.
+- All skjermtekst skrives som `t("norsk", "english")`. Sjekk at appene har like tekster:
+
+  ```bash
+  python3 tools/check_parity.py
+  ```
+
+- GitHub Actions (`.github/workflows/ci.yml`) kjører tekstsjekken, Android-testene og iPhone-testene ved hver push.

@@ -16,6 +16,7 @@ import java.util.Locale
 import java.util.UUID
 import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.random.Random
 
 /** Simple key-value storage, so the store can run in unit tests without Android. */
 interface KeyValueStore {
@@ -48,7 +49,13 @@ data class Toast(val text: String, val id: String = UUID.randomUUID().toString()
 
 data class Level(val name: String, val number: Int)
 
-data class Standing(val member: FamilyMember, val raw: Int, val fair: Int)
+/**
+ * One row on the leaderboard. [deviceName] is set for players imported from another
+ * phone (shown as "📱 <deviceName>"); they never count towards balance or rewards.
+ */
+data class Standing(val member: FamilyMember, val raw: Int, val fair: Int, val deviceName: String? = null) {
+    val isRemote: Boolean get() = deviceName != null
+}
 
 data class TeamAverage(val avg: Double, val count: Int)
 
@@ -61,6 +68,8 @@ class GameStore(
     private val kv: KeyValueStore,
     private val filesDir: File? = null,
     private val today: () -> LocalDate = { LocalDate.now() },
+    /** Current time in Unix seconds (injectable for tests). */
+    private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
 ) {
     private val tripsSer = ListSerializer(Trip.serializer())
     private val membersSer = ListSerializer(FamilyMember.serializer())
@@ -68,6 +77,7 @@ class GameStore(
     private val creditsSer = MapSerializer(String.serializer(), MapSerializer(String.serializer(), Credit.serializer()))
     private val rewardsSer = ListSerializer(Reward.serializer())
     private val redemptionsSer = ListSerializer(Redemption.serializer())
+    private val remoteDevicesSer = MapSerializer(String.serializer(), DeviceSnapshot.serializer())
 
     private fun <T> load(ser: KSerializer<T>, key: String): T? =
         kv.getString(key)?.let { runCatching { appJson.decodeFromString(ser, it) }.getOrNull() }
@@ -161,6 +171,16 @@ class GameStore(
     var requireApproval: Boolean
         get() = _requireApproval
         set(v) { _requireApproval = v; kv.putBool("requireApproval", v) }
+
+    /**
+     * Leaderboard snapshots imported from other phones: deviceId -> newest snapshot.
+     * The only place remote players live; they are read by [standings] and [teamAverage]
+     * and never touch members, credits, balance or redemptions.
+     */
+    private var _remoteDevices by mutableStateOf(load(remoteDevicesSer, "remoteDevices") ?: emptyMap())
+    var remoteDevices: Map<String, DeviceSnapshot>
+        get() = _remoteDevices
+        private set(v) { _remoteDevices = v; save(remoteDevicesSer, v, "remoteDevices") }
 
     // MARK: Transient UI state
     var celebrateToken by mutableIntStateOf(0)
@@ -267,8 +287,12 @@ class GameStore(
     fun toggleMission(id: String) = updateProgress { it.copy(missions = it.missions.toggled(id)) }
     fun togglePlate(code: String) = updateProgress { it.copy(plates = it.plates.toggled(code)) }
 
+    /** Today's date as written in the diary (also used on the trip summary). */
+    fun journalDate(): String =
+        today().format(DateTimeFormatter.ofPattern(if (Lang.isEnglish) "EEEE d MMMM" else "EEEE d. MMMM", Lang.locale))
+
     fun addJournal(text: String, mood: String, country: String) {
-        val date = today().format(DateTimeFormatter.ofPattern(if (Lang.isEnglish) "EEEE d MMMM" else "EEEE d. MMMM", Lang.locale))
+        val date = journalDate()
         val e = JournalEntry(UUID.randomUUID().toString(), date, country, mood, text)
         updateProgress { it.copy(journal = listOf(e) + it.journal) }
     }
@@ -370,14 +394,105 @@ class GameStore(
         }
     }
     fun fairPoints(m: FamilyMember, today: Boolean): Int = (rawPoints(m, today) * m.factor).roundToInt()
+    /** This phone's players plus players imported from other phones, best first. */
     fun standings(today: Boolean): List<Standing> =
-        members.map { Standing(it, rawPoints(it, today), fairPoints(it, today)) }.sortedByDescending { it.fair }
-    /** Average fair points per player, so a team with more players is not favoured. */
+        (members.map { Standing(it, rawPoints(it, today), fairPoints(it, today)) } + remoteStandings(today))
+            .sortedByDescending { it.fair }
+    /** Average fair points per player, so a team with more players is not favoured. Includes remote players. */
     fun teamAverage(adults: Boolean, today: Boolean): TeamAverage {
-        val team = members.filter { it.isAdult == adults }
+        val team = (members.map { Standing(it, 0, fairPoints(it, today)) } + remoteStandings(today))
+            .filter { it.member.isAdult == adults }
         if (team.isEmpty()) return TeamAverage(0.0, 0)
-        return TeamAverage(team.sumOf { fairPoints(it, today) }.toDouble() / team.size, team.size)
+        return TeamAverage(team.sumOf { it.fair }.toDouble() / team.size, team.size)
     }
+
+    // MARK: Sharing the leaderboard between phones (QR)
+
+    /** Random id for this phone, created once and kept under "deviceId". */
+    val deviceId: String
+        get() = kv.getString("deviceId")?.takeIf { it.isNotBlank() }
+            ?: UUID.randomUUID().toString().also { kv.putString("deviceId", it) }
+
+    /**
+     * Imported players as leaderboard rows. "Today" counts only if the snapshot was made
+     * today (same dayKey); otherwise 0. Fair points use the same age factor as local players.
+     */
+    fun remoteStandings(today: Boolean): List<Standing> {
+        val day = dayKey()
+        return remoteDevices.values.sortedBy { it.deviceId }.flatMap { snap ->
+            snap.members.map { rm ->
+                val member = FamilyMember("remote:${snap.deviceId}:${rm.id}", rm.name, rm.avatar, rm.age)
+                val raw = if (today) (if (snap.day == day) rm.today else 0) else rm.total
+                Standing(member, raw, (raw * member.factor).roundToInt(), snap.name)
+            }
+        }
+    }
+
+    /** This phone's own players (never imported ones) as a snapshot for the QR code. */
+    fun shareSnapshot(): DeviceSnapshot {
+        val own = members.take(SharePayload.MAX_MEMBERS).map { m ->
+            RemoteMember(
+                id = m.id,
+                name = SharePayload.sanitizedName(m.name, "?"),
+                avatar = SharePayload.sanitizedAvatar(m.avatar),
+                age = m.age.coerceIn(SharePayload.AGE_RANGE),
+                today = rawPoints(m, today = true).coerceIn(SharePayload.POINTS_RANGE),
+                total = rawPoints(m, today = false).coerceIn(SharePayload.POINTS_RANGE),
+            )
+        }
+        val name = SharePayload.sanitizedName(members.firstOrNull()?.name ?: playerName, "Reisemester")
+        return DeviceSnapshot(SharePayload.VERSION, deviceId, name, nowSeconds(), dayKey(), own)
+    }
+
+    /** The text to put in this phone's QR code. */
+    fun sharePayload(): String = SharePayload.encode(shareSnapshot())
+
+    /** Validates a scanned code and stores it in one state change. Newer snapshot wins. */
+    fun importSharedLeaderboard(text: String): ShareImportResult =
+        when (val r = SharePayload.decode(text, deviceId)) {
+            ShareDecodeResult.Invalid -> ShareImportResult.INVALID
+            ShareDecodeResult.OwnCode -> ShareImportResult.OWN_CODE
+            is ShareDecodeResult.Valid -> {
+                val (merged, result) = SharePayload.merge(remoteDevices, r.snapshot)
+                if (merged !== remoteDevices) remoteDevices = merged
+                result
+            }
+        }
+
+    fun removeRemoteDevice(deviceId: String) {
+        if (deviceId in remoteDevices) remoteDevices = remoteDevices - deviceId
+    }
+
+    // MARK: Audio quiz
+
+    /** 10 shuffled questions from the same route-filtered set as the quiz tab. */
+    fun audioQuizRound(random: Random = Random.Default): List<QuizQuestion> = audioQuizQuestions(quizCategories, random)
+
+    // MARK: Trip summary
+
+    /** Everything on the trip summary except the photo images, which the caller scales and encodes. */
+    fun summaryData(photos: List<SummaryPhoto>): TripSummaryData {
+        val p = progress
+        val trip = activeTrip
+        val ordered = routeIds.filter { it in p.countries } + p.countries.filterNot { it in routeIds }
+        val distance = if (trip.from.name.isEmpty() && trip.to.name.isEmpty()) 0
+            else haversineKm(trip.from.lat, trip.from.lon, trip.to.lat, trip.to.lon).roundToInt()
+        return TripSummaryData(
+            tripEmoji = trip.emoji, tripName = trip.name, from = trip.from.name, to = trip.to.name,
+            distanceKm = distance, date = journalDate(), stars = stars,
+            levelNumber = level.number, levelName = level.name,
+            countryFlags = ordered.mapNotNull { AppData.country(it)?.flag }, countriesCount = p.countries.size,
+            quizCorrect = p.quiz.values.count { it }, quizAnswered = p.quiz.size,
+            bingoFound = p.bingo.values.sumOf { it.size }, platesFound = p.plates.size,
+            missionsDone = p.missions.size, pausesDone = p.pauses.size,
+            photosCount = p.photos.size, journalCount = p.journal.size,
+            standings = standings(today = false).map { SummaryStanding(it.member.avatar, it.member.name, it.raw, it.fair) },
+            photos = photos.take(TripSummary.MAX_PHOTOS), journal = p.journal,
+        )
+    }
+
+    /** The newest photos for the summary (at most 12; the list is kept newest first). */
+    val summaryPhotoEntries: List<PhotoEntry> get() = progress.photos.take(TripSummary.MAX_PHOTOS)
 
     // MARK: Rewards
     fun spent(m: FamilyMember): Int = redemptions.filter { it.memberId == m.id }.sumOf { it.cost }

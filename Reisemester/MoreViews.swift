@@ -6,6 +6,7 @@ struct MoreView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
+                link(TripSummaryView(), "doc.richtext.fill", t("Reisen vår", "Our journey"), t("Oppsummering til å skrive ut eller dele", "A summary to print or share"))
                 link(LeaderboardView(), "trophy.fill", t("Poengtavle", "Leaderboard"), t("Familielag og dagens vinner", "Family teams and today's winner"))
                 link(RewardsView(), "gift.fill", t("Belønninger", "Rewards"), t("Bytt stjerner mot noe digg", "Trade stars for something nice"))
                 link(TasteView(), "fork.knife", t("Smak landet", "Taste the country"), t("Lokal mat med stjerner", "Local food for stars"))

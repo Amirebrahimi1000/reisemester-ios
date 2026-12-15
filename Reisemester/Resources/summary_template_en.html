@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our journey</title>
+<style>
+  @page { margin: 14mm; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { font-family: -apple-system, "Helvetica Neue", Roboto, Arial, sans-serif; color: #1c2b3a; margin: 0; padding: 16px; background: #fff; }
+  header { background: #1f4e79; color: #fff; border-radius: 16px; padding: 20px 22px; }
+  header h1 { margin: 0 0 4px; font-size: 26px; }
+  header p { margin: 0; opacity: .9; }
+  .stars { display: inline-block; margin-top: 12px; background: #f2b705; color: #1c2b3a; border-radius: 999px; padding: 6px 14px; font-weight: 700; }
+  h2 { font-size: 18px; margin: 24px 0 10px; border-bottom: 3px solid #f2b705; padding-bottom: 4px; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .stat { border: 2px solid #1c2b3a; border-radius: 12px; padding: 10px; text-align: center; break-inside: avoid; }
+  .stat b { display: block; font-size: 24px; }
+  .stat span { font-size: 13px; color: #5a6b7b; }
+  .flags { font-size: 30px; letter-spacing: 4px; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid #e3dccb; }
+  th { font-size: 13px; color: #5a6b7b; }
+  td.num, th.num { text-align: right; }
+  .photos { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  figure { margin: 0; break-inside: avoid; }
+  figure img { width: 100%; border-radius: 12px; display: block; }
+  figcaption { font-size: 13px; color: #5a6b7b; margin-top: 4px; }
+  article { border-left: 4px solid #f2b705; padding: 2px 0 2px 12px; margin-bottom: 14px; break-inside: avoid; }
+  article h3 { font-size: 14px; margin: 0 0 4px; color: #5a6b7b; }
+  article p { margin: 0; white-space: pre-wrap; }
+  .photos:empty::after, .journal:empty::after, tbody:empty::after { content: "Nothing here yet"; color: #5a6b7b; font-style: italic; }
+  footer { margin-top: 28px; font-size: 12px; color: #8a97a3; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{TRIP_EMOJI}} {{TRIP_NAME}}</h1>
+  <p>{{FROM}} → {{TO}} · {{DISTANCE_KM}} km</p>
+  <div class="stars">⭐ {{STARS}} stars · Level {{LEVEL_NUMBER}}: {{LEVEL_NAME}}</div>
+</header>
+
+<h2>The journey in numbers</h2>
+<div class="grid">
+  <div class="stat"><b>{{COUNTRIES_COUNT}}</b><span>countries visited</span></div>
+  <div class="stat"><b>{{QUIZ_CORRECT}}/{{QUIZ_ANSWERED}}</b><span>correct quiz answers</span></div>
+  <div class="stat"><b>{{BINGO_FOUND}}</b><span>bingo squares</span></div>
+  <div class="stat"><b>{{PLATES_FOUND}}</b><span>number plates found</span></div>
+  <div class="stat"><b>{{MISSIONS_DONE}}</b><span>missions completed</span></div>
+  <div class="stat"><b>{{PAUSES_DONE}}</b><span>breaks taken</span></div>
+</div>
+<p class="flags">{{COUNTRY_FLAGS}}</p>
+
+<h2>Leaderboard</h2>
+<table>
+  <thead><tr><th>#</th><th>Player</th><th class="num">⭐</th><th class="num">Fair points</th></tr></thead>
+  <tbody>{{STANDINGS_ROWS}}</tbody>
+</table>
+
+<h2>Photos ({{PHOTOS_COUNT}})</h2>
+<div class="photos">{{PHOTOS_HTML}}</div>
+
+<h2>Journal ({{JOURNAL_COUNT}})</h2>
+<div class="journal">{{JOURNAL_HTML}}</div>
+
+<footer>Reisemester · {{DATE}}</footer>
+</body>
+</html>

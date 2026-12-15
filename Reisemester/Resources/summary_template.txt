@@ -1,0 +1,13 @@
+{{TRIP_EMOJI}} {{TRIP_NAME}} – reisen vår
+{{FROM}} → {{TO}} · {{DISTANCE_KM}} km
+
+⭐ {{STARS}} stjerner · Nivå {{LEVEL_NUMBER}}: {{LEVEL_NAME}}
+🌍 {{COUNTRIES_COUNT}} land besøkt {{COUNTRY_FLAGS}}
+❓ {{QUIZ_CORRECT}} av {{QUIZ_ANSWERED}} quizsvar riktige
+🔲 {{BINGO_FOUND}} bingoruter · 🚗 {{PLATES_FOUND}} bilskilt
+🏁 {{MISSIONS_DONE}} oppdrag · ☕ {{PAUSES_DONE}} pauser
+📷 {{PHOTOS_COUNT}} bilder · 📔 {{JOURNAL_COUNT}} dagboknotater
+
+Poengtavla:
+{{STANDINGS_TEXT}}
+Laget med Reisemester

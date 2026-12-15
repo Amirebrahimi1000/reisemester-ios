@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -250,6 +251,7 @@ fun LeaderboardScreen() {
     val store = LocalStore.current
     var today by remember { mutableStateOf(true) }
     var showWho by remember { mutableStateOf(false) }
+    var showShare by remember { mutableStateOf(false) }
     val rows = store.standings(today)
     val top = rows.firstOrNull()
     val palette = Theme.palette
@@ -264,6 +266,7 @@ fun LeaderboardScreen() {
     Page(
         title = t("Poengtavle", "Leaderboard"),
         actions = {
+            IconButton(onClick = { showShare = true }) { Icon(Icons.Filled.Share, t("Del", "Share"), tint = Theme.alpine) }
             IconButton(onClick = { showWho = true }) { Icon(Icons.Filled.People, t("Spillere", "Players"), tint = Theme.alpine) }
         },
     ) {
@@ -302,7 +305,8 @@ fun LeaderboardScreen() {
                         AvatarBubble(r.member.avatar, size = 44.dp, tint = tint(r.member))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(r.member.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
-                            Text(if (r.member.isAdult) t("Voksne", "Grown-ups") else t("Barna", "Kids"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
+                            val team = if (r.member.isAdult) t("Voksne", "Grown-ups") else t("Barna", "Kids")
+                            Text(r.deviceName?.let { "$team · 📱 $it" } ?: team, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
                         }
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -324,6 +328,7 @@ fun LeaderboardScreen() {
     }
 
     if (showWho) WhoPlaysSheet(onDismiss = { showWho = false })
+    if (showShare) ShareLeaderboardSheet(onDismiss = { showShare = false })
 }
 
 @Composable

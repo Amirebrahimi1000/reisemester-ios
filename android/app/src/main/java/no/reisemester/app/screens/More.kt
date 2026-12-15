@@ -31,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.CheckCircle
@@ -113,6 +114,9 @@ fun MoreScreen() {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            MoreRow(Icons.Filled.AutoStories, t("Reisen vår", "Our journey"), t("Oppsummering til å skrive ut eller dele", "A summary to print or share")) {
+                nav.push { TripSummaryScreen() }
+            }
             MoreRow(Icons.Filled.EmojiEvents, t("Poengtavle", "Leaderboard"), t("Familielag og dagens vinner", "Family teams and today's winner")) {
                 nav.push { LeaderboardScreen() }
             }

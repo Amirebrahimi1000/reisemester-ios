@@ -83,6 +83,7 @@ import no.reisemester.app.screens.QuizListScreen
 import no.reisemester.app.screens.TripBuilderScreen
 import no.reisemester.app.ui.ConfettiOverlay
 import no.reisemester.app.ui.LocalNav
+import no.reisemester.app.ui.LocalPageVisible
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.MascotView
 import no.reisemester.app.ui.Navigator
@@ -198,7 +199,7 @@ fun MainTabs() {
  */
 @Composable
 private fun KeepAlive(visible: Boolean, content: @Composable () -> Unit) {
-    androidx.compose.ui.layout.Layout(content = content, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
+    androidx.compose.ui.layout.Layout(content = { CompositionLocalProvider(LocalPageVisible provides visible, content = content) }, modifier = Modifier.fillMaxSize()) { measurables, constraints ->
         if (!visible) return@Layout layout(0, 0) {}
         val placeables = measurables.map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) { placeables.forEach { it.place(0, 0) } }
@@ -277,7 +278,7 @@ fun IntroView() {
 @Composable
 fun AgeStepper(age: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, range: IntRange = 3..99) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(t("Alder", "Age") + ": $age " + t("år", "years"), color = Theme.ink, fontSize = 17.sp, modifier = Modifier.weight(1f))
+        Text(t("Alder: $age år", "Age: $age years"), color = Theme.ink, fontSize = 17.sp, modifier = Modifier.weight(1f))
         Row(Modifier.clip(CircleShape).background(Theme.muted.copy(alpha = 0.2f))) {
             IconButton(onClick = { if (age > range.first) onChange(age - 1) }, enabled = age > range.first) {
                 Icon(Icons.Filled.Remove, t("Mindre", "Less"), tint = Theme.ink)
