@@ -23,6 +23,19 @@ extension GameStore {
         return f.string(from: d)
     }
 
+    /// Finishes the start page: creates the first player and marks the welcome as seen.
+    /// Returns false (and changes nothing) if the name is blank.
+    @discardableResult
+    func completeOnboarding(name: String, avatar: String, age: Int) -> Bool {
+        let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !n.isEmpty else { return false }
+        let a = avatarChoices.contains(avatar) ? avatar : avatarChoices[0]
+        addMember(name: n, avatar: a, age: min(max(age, 3), 99))
+        playerName = n
+        hasSeenWelcome = true
+        return true
+    }
+
     func addMember(name: String, avatar: String, age: Int) {
         let m = FamilyMember(id: UUID().uuidString, name: name, avatar: avatar, age: age)
         members.append(m)

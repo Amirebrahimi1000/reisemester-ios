@@ -381,4 +381,27 @@ class GameStoreTest {
         s.addPhoto("t1", byteArrayOf(2), "b")
         assertEquals(3, s.rawPoints(kid, today = true))
     }
+
+    // MARK: Start page
+
+    @Test fun onboardingCreatesTheFirstPlayer() {
+        val s = newStore()
+        assertTrue(s.completeOnboarding("  Ida ", "🐼", 6))
+        assertEquals("Ida", s.playerName)
+        assertTrue(s.hasSeenWelcome)
+        assertEquals(1, s.members.size)
+        assertEquals("🐼", s.members[0].avatar)
+        assertEquals(6, s.members[0].age)
+        assertEquals(s.members[0].id, s.activeMemberId)
+    }
+
+    @Test fun onboardingNeedsANameAndKeepsValuesInRange() {
+        val s = newStore()
+        assertFalse(s.completeOnboarding("   ", "🐼", 6))
+        assertEquals("", s.playerName)
+        assertTrue(s.members.isEmpty())
+        assertTrue(s.completeOnboarding("Ola", "not-an-avatar", 200))
+        assertEquals("🦊", s.members[0].avatar)
+        assertEquals(99, s.members[0].age)
+    }
 }

@@ -23,8 +23,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +31,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Help
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -62,6 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
@@ -85,7 +85,7 @@ import no.reisemester.app.ui.ConfettiOverlay
 import no.reisemester.app.ui.LocalNav
 import no.reisemester.app.ui.LocalPageVisible
 import no.reisemester.app.ui.LocalStore
-import no.reisemester.app.ui.MascotView
+import no.reisemester.app.ui.AvatarBubble
 import no.reisemester.app.ui.Navigator
 import no.reisemester.app.ui.ReisemesterTheme
 import no.reisemester.app.ui.SignButton
@@ -120,11 +120,18 @@ object StoreHolder {
 @Composable
 fun RootView() {
     val store = LocalStore.current
+    // Lives above key(store.language), so switching language on the start page keeps what was typed.
+    var draftName by rememberSaveable { mutableStateOf("") }
+    var draftAvatar by rememberSaveable { mutableStateOf("🦊") }
+    var draftAge by rememberSaveable { mutableIntStateOf(9) }
     Box(Modifier.fillMaxSize().background(Theme.canvas)) {
         key(store.language) {
             when {
-                !store.hasSeenWelcome -> WelcomeView()
-                store.playerName.isEmpty() -> IntroView()
+                store.playerName.isEmpty() -> StartView(
+                    name = draftName, onName = { draftName = it },
+                    avatar = draftAvatar, onAvatar = { draftAvatar = it },
+                    age = draftAge, onAge = { draftAge = it },
+                )
                 !store.hasTrips -> {
                     val nav = remember { Navigator() }
                     CompositionLocalProvider(LocalNav provides nav) {
@@ -206,44 +213,38 @@ private fun KeepAlive(visible: Boolean, content: @Composable () -> Unit) {
     }
 }
 
+/** The one page shown the first time the app opens: language, name, profile picture and age. */
 @Composable
-fun IntroView() {
+fun StartView(
+    name: String, onName: (String) -> Unit,
+    avatar: String, onAvatar: (String) -> Unit,
+    age: Int, onAge: (Int) -> Unit,
+) {
     val store = LocalStore.current
-    var name by rememberSaveable { mutableStateOf("") }
-    var avatar by rememberSaveable { mutableStateOf("🦊") }
-    var age by rememberSaveable { mutableIntStateOf(9) }
+    val focus = LocalFocusManager.current
     val valid = name.trim().isNotEmpty()
-    fun start() {
-        val n = name.trim()
-        if (n.isNotEmpty()) {
-            store.addMember(n, avatar, age)
-            store.playerName = n
-        }
-    }
     Column(
         Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(22.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        Box(
-            Modifier.size(140.dp).clip(RoundedCornerShape(36.dp)).background(Theme.alpineDeep).padding(8.dp)
-                .border(6.dp, Theme.sign, RoundedCornerShape(30.dp)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.DirectionsCar, null, tint = Theme.sign, modifier = Modifier.size(72.dp)) }
+        AvatarBubble(avatar, size = 110.dp)
         Text("Reisemester", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Theme.ink)
         Text(
-            t("Spill og oppgaver for hele reisen – uansett hvor i Europa dere skal!", "Games and challenges for the whole journey – wherever in Europe you're heading!"),
-            fontWeight = FontWeight.SemiBold, color = Theme.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 30.dp),
+            t("Spill, quiz og oppdrag for hele familiens reise – helt uten nett.", "Games, quiz and challenges for the whole family's journey – completely offline."),
+            fontWeight = FontWeight.SemiBold, color = Theme.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
         )
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("Hva heter du?", "What's your name?"), fontWeight = FontWeight.Bold, color = Theme.ink, fontSize = 17.sp)
+        StartSection(t("Språk · Language", "Language · Språk")) {
+            LanguagePicker(store.language) { store.language = it }
+        }
+        StartSection(t("Hva heter du?", "What's your name?")) {
             OutlinedTextField(
-                value = name, onValueChange = { name = it },
+                value = name, onValueChange = onName,
                 placeholder = { Text(t("Navnet ditt", "Your name")) },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { start() }),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
                 shape = RoundedCornerShape(Theme.radius),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = Theme.surface, unfocusedContainerColor = Theme.surface,
@@ -253,24 +254,41 @@ fun IntroView() {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp),
-        ) {
-            items(avatarChoices) { a ->
-                val on = avatar == a
-                Box(
-                    Modifier.size(52.dp).clip(CircleShape)
-                        .background(if (on) Theme.sign.copy(alpha = 0.6f) else Theme.surface, CircleShape)
-                        .border(if (on) 3.dp else 1.5.dp, Theme.outline, CircleShape)
-                        .clickableNoRipple { avatar = a },
-                    contentAlignment = Alignment.Center,
-                ) { Text(a, fontSize = 26.sp) }
+        StartSection(t("Velg profilbilde", "Choose your profile picture")) {
+            avatarChoices.chunked(5).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { a ->
+                        val on = avatar == a
+                        Box(
+                            Modifier.weight(1f).height(56.dp).clip(CircleShape)
+                                .background(if (on) Theme.sign.copy(alpha = 0.6f) else Theme.surface, CircleShape)
+                                .border(if (on) 3.dp else 1.5.dp, Theme.outline, CircleShape)
+                                .selectable(selected = on, role = Role.RadioButton) { onAvatar(a) },
+                            contentAlignment = Alignment.Center,
+                        ) { Text(a, fontSize = 26.sp) }
+                    }
+                }
             }
         }
-        AgeStepper(age, onChange = { age = it }, modifier = Modifier.padding(horizontal = 24.dp))
-        SignButton(t("Start reisen! 🎉", "Start the journey! 🎉"), enabled = valid, modifier = Modifier.padding(horizontal = 24.dp)) { start() }
+        StartSection(t("Hvor gammel er du?", "How old are you?")) {
+            AgeStepper(age, onChange = onAge)
+            Text(t("Alderen gjør poengtavla rettferdig mellom store og små.", "Age keeps the leaderboard fair between big and small."),
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
+        }
+        SignButton(t("Start reisen! 🎉", "Start the journey! 🎉"), enabled = valid, modifier = Modifier.padding(horizontal = 24.dp)) {
+            store.completeOnboarding(name, avatar, age)
+        }
+        Text(t("Ingen konto. Alt lagres på denne telefonen.", "No account needed. Everything is saved on this phone."),
+            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun StartSection(title: String, content: @Composable () -> Unit) {
+    Column(Modifier.padding(horizontal = 24.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, fontWeight = FontWeight.Bold, color = Theme.ink, fontSize = 17.sp)
+        content()
     }
 }
 
@@ -299,38 +317,6 @@ fun Modifier.clickableNoRipple(onClick: () -> Unit): Modifier =
         )
     )
 
-/** Landing page shown once, before the profile and the first "Create trip" screen. */
-@Composable
-fun WelcomeView() {
-    val store = LocalStore.current
-    Column(
-        Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding().verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(22.dp),
-    ) {
-        Spacer(Modifier.height(24.dp))
-        MascotView(size = 120.dp)
-        Text("Reisemester", fontSize = 42.sp, fontWeight = FontWeight.Black, color = Theme.ink)
-        Text(
-            t("Spill, quiz og oppdrag for hele familiens reise – helt uten nett.", "Games, quiz and challenges for the whole family's journey – completely offline."),
-            fontWeight = FontWeight.SemiBold, color = Theme.muted, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
-        )
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Feature("🎯", t("Reisebingo og quiz", "Travel bingo and quiz"), t("Finn ting på veien og svar på spørsmål om Europa.", "Spot things on the way and answer questions about Europe."))
-            Feature("⭐", t("Stjerner for hele familien", "Stars for the whole family"), t("Fotojakt, pauseaktiviteter og belønninger i appen.", "Photo hunts, break activities and rewards in the app."))
-            Feature("🧭", t("Lag deres egen tur", "Create your own trip"), t("Velg reisemåte og land – appen fylles med innhold for akkurat deres rute.", "Pick how you travel and your countries – the app fills with content for your exact route."))
-        }
-        Column(Modifier.padding(horizontal = 24.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(t("Språk · Language", "Language · Språk"), fontWeight = FontWeight.Bold, color = Theme.ink, fontSize = 17.sp)
-            LanguagePicker(store.language) { store.language = it }
-        }
-        SignButton(t("Kom i gang", "Get started"), modifier = Modifier.padding(horizontal = 24.dp)) { store.hasSeenWelcome = true }
-        Text(t("Ingen konto. Alt lagres på denne telefonen.", "No account needed. Everything is saved on this phone."),
-            fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
-        Spacer(Modifier.height(24.dp))
-    }
-}
-
 /** Two-option segmented picker for the app language. */
 @Composable
 fun LanguagePicker(selected: AppLanguage, onSelect: (AppLanguage) -> Unit) {
@@ -350,21 +336,3 @@ fun LanguagePicker(selected: AppLanguage, onSelect: (AppLanguage) -> Unit) {
         }
     }
 }
-
-@Composable
-private fun Feature(emoji: String, title: String, sub: String) {
-    Row(
-        Modifier.fillMaxWidth().signCard().padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Theme.sign.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
-            Text(emoji, fontSize = 26.sp)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold, color = Theme.ink, fontSize = 17.sp)
-            Text(sub, color = Theme.muted, fontSize = 15.sp)
-        }
-    }
-}
-

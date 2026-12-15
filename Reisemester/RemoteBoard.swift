@@ -92,7 +92,7 @@ enum ShareImportResult: Equatable {
 
     var message: String {
         switch self {
-        case .saved(let n): return t("Poengtavla er oppdatert! 🎉", "The leaderboard is updated! 🎉")
+        case .saved: return t("Poengtavla er oppdatert! 🎉", "The leaderboard is updated! 🎉")
         case .olderIgnored: return t("Du har allerede en nyere kode fra denne telefonen.", "You already have a newer code from this phone.")
         case .invalid: return t("Fant ingen gyldig Reisemester-kode", "No valid Reisemester code found")
         case .ownCode: return t("Dette er din egen kode", "This is your own code")

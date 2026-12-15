@@ -368,6 +368,20 @@ class GameStore(
 
     fun dayKey(d: LocalDate = today()): String = d.format(DateTimeFormatter.ISO_LOCAL_DATE)
 
+    /**
+     * Finishes the start page: creates the first player and marks the welcome as seen.
+     * Returns false (and changes nothing) if the name is blank.
+     */
+    fun completeOnboarding(name: String, avatar: String, age: Int): Boolean {
+        val n = name.trim()
+        if (n.isEmpty()) return false
+        val a = if (avatar in avatarChoices) avatar else avatarChoices.first()
+        addMember(n, a, age.coerceIn(3, 99))
+        playerName = n
+        hasSeenWelcome = true
+        return true
+    }
+
     fun addMember(name: String, avatar: String, age: Int) {
         val m = FamilyMember(UUID.randomUUID().toString(), name, avatar, age)
         members = members + m

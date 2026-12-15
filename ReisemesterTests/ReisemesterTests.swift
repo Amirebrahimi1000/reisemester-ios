@@ -530,4 +530,27 @@ struct GameStoreTests {
         #expect(!s.isRunning)
         #expect(s.stepFinished(generation: c.generation) == nil)
     }
+
+    // MARK: Start page
+
+    @Test func onboardingCreatesTheFirstPlayer() {
+        let s = GameStore(defaults: freshDefaults())
+        #expect(s.completeOnboarding(name: "  Ida ", avatar: "🐼", age: 6))
+        #expect(s.playerName == "Ida")
+        #expect(s.hasSeenWelcome)
+        #expect(s.members.count == 1)
+        #expect(s.members.first?.avatar == "🐼")
+        #expect(s.members.first?.age == 6)
+        #expect(s.activeMemberId == s.members.first?.id)
+    }
+
+    @Test func onboardingNeedsANameAndKeepsValuesInRange() {
+        let s = GameStore(defaults: freshDefaults())
+        #expect(!s.completeOnboarding(name: "   ", avatar: "🐼", age: 6))
+        #expect(s.playerName.isEmpty)
+        #expect(s.members.isEmpty)
+        #expect(s.completeOnboarding(name: "Ola", avatar: "not-an-avatar", age: 200))
+        #expect(s.members.first?.avatar == "🦊")
+        #expect(s.members.first?.age == 99)
+    }
 }

@@ -10,6 +10,18 @@ av begge apper. `*_en.*` brukes når engelsk er valgt.
 
 ---
 
+## 0. Startside (første oppstart)
+
+Vises når det ikke finnes noen spiller ennå (`playerName` er tomt). Én side med, i rekkefølge:
+stort valgt profilbilde, «Reisemester», slagord, språkvelger, `t("Hva heter du?", "What's your name?")`,
+`t("Velg profilbilde", "Choose your profile picture")` (rutenett med 5 kolonner av `avatarChoices`),
+`t("Hvor gammel er du?", "How old are you?")` med alder 3–99 og forklaring, knappen `t("Start reisen! 🎉", "Start the journey! 🎉")`
+(inaktiv uten navn) og `t("Ingen konto. Alt lagres på denne telefonen.", "No account needed. Everything is saved on this phone.")`.
+
+- Utkastet (navn, bilde, alder) ligger over språkbyttet i visningstreet, så det overlever bytte av språk.
+- `completeOnboarding(name, avatar, age)` trimmer navnet, avviser tomt navn, bruker første avatar hvis den ukjent, begrenser alder til 3–99, lager første spiller og setter `playerName` og `hasSeenWelcome`.
+- Deretter vises «Lag tur» som før.
+
 ## 1. Poeng (eksisterer)
 
 - `starItems(progress)` er den eneste definisjonen av hvordan stjerner telles.
