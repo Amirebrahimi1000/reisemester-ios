@@ -13,6 +13,7 @@ import no.reisemester.app.core.Reward
 import no.reisemester.app.core.TravelMode
 import no.reisemester.app.core.Trip
 import no.reisemester.app.core.appJson
+import no.reisemester.app.core.starItems
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -310,5 +311,74 @@ class GameStoreTest {
         s.language = AppLanguage.NO
         s.addJournal("Hei", "😀", "Norge")
         assertEquals("onsdag 1. juli", s.progress.journal.first().date)
+    }
+
+    // MARK: Credits (who earned which star)
+
+    @Test fun starItemsAlwaysSumToStars() {
+        val (s, _) = storeWithKidAndAdult()
+        s.progress = Progress(
+            bingo = mapOf("c" to (0..15).map { "c-$it" }),
+            quiz = mapOf("q1" to true), countries = listOf("no"), missions = listOf("m1"),
+            plates = listOf("D"), flags = listOf("de"), achievements = listOf("anagram"),
+            taste = mapOf("d" to 3), pauses = listOf("p"),
+        )
+        assertEquals(s.stars, starItems(s.progress).values.sum())
+        assertEquals(16 + 49 + 2 + 3 + 5 + 2 + 2 + 4 + 2 + 3, s.stars)
+    }
+
+    @Test fun undoingSomeoneElsesItemTakesItFromThemNotYou() {
+        val (s, members) = storeWithKidAndAdult()
+        val (kid, adult) = members
+        s.activeMemberId = kid.id
+        s.toggleMission("m1")                       // kid earns 5
+        s.activeMemberId = adult.id
+        s.toggleMission("m1")                       // adult undoes it
+        assertEquals(0, s.rawPoints(kid, today = false))
+        assertEquals(0, s.rawPoints(adult, today = false))
+    }
+
+    @Test fun bingoLineBonusGoesToWhoeverCompletesTheLine() {
+        val (s, members) = storeWithKidAndAdult()
+        val (kid, adult) = members
+        s.activeMemberId = kid.id
+        (0..2).forEach { s.toggleBingo("c", it) }   // kid: 3 cells
+        s.activeMemberId = adult.id
+        s.toggleBingo("c", 3)                       // adult: 1 cell + 3 row bonus
+        assertEquals(3, s.rawPoints(kid, today = true))
+        assertEquals(4, s.rawPoints(adult, today = true))
+        s.activeMemberId = kid.id
+        s.toggleBingo("c", 0)                       // breaking the row removes the adult's bonus and the kid's cell
+        assertEquals(2, s.rawPoints(kid, today = true))
+        assertEquals(1, s.rawPoints(adult, today = true))
+    }
+
+    @Test fun resetTripCannotBeUsedToEarnTheSameStarsTwice() {
+        val (s, members) = storeWithKidAndAdult()
+        val kid = members.first
+        s.activeMemberId = kid.id
+        s.toggleMission("m1")
+        s.resetTrip()
+        s.toggleMission("m1")                       // redo after reset
+        assertEquals(5, s.rawPoints(kid, today = false))
+        assertEquals(5, s.balance(kid))
+    }
+
+    @Test fun pointsFromBeforeTheUpgradeAreKept() {
+        kv.putString("ledger", """{"2026-06-30":{"old":7}}""")
+        val s = newStore()
+        s.addMember("Ida", "🦊", 6)
+        val ida = s.members.first().copy(id = "old")
+        assertEquals(7, s.rawPoints(ida, today = false))
+        assertEquals(0, s.rawPoints(ida, today = true))
+    }
+
+    @Test fun replacingAPhotoForTheSameTaskGivesNoExtraStars() {
+        val (s, members) = storeWithKidAndAdult()
+        val kid = members.first
+        s.activeMemberId = kid.id
+        s.addPhoto("t1", byteArrayOf(1), "a")
+        s.addPhoto("t1", byteArrayOf(2), "b")
+        assertEquals(3, s.rawPoints(kid, today = true))
     }
 }

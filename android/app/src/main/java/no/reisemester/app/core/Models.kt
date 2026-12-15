@@ -164,6 +164,10 @@ data class FamilyMember(
 
 val avatarChoices = listOf("🦊", "🐼", "🦁", "🐯", "🐸", "🐵", "🦄", "🐙", "🐶", "🐱", "🦖", "🐰", "🐻", "🐧", "🦉", "🐢", "🚀", "⚽️", "🌈", "🍕")
 
+/** Who earned one star item, on which day, and how many stars it was worth. */
+@Serializable
+data class Credit(val memberId: String, val day: String, val stars: Int)
+
 @Serializable
 data class Reward(val id: String, val emoji: String, val title: String, val cost: Int) {
     companion object {

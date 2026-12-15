@@ -44,13 +44,13 @@ extension GameStore {
     func addPhoto(taskId: String, data: Data, caption: String) {
         let id = UUID().uuidString
         let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = Lang.isEnglish ? "d MMMM" : "d. MMMM"
-        let entry = PhotoEntry(id: id, taskId: taskId, caption: caption, date: f.string(from: Date()), memberId: activeMemberId)
-        if let old = photo(for: taskId) {
-            try? FileManager.default.removeItem(at: photoURL(old))
-            progress.photos.removeAll { $0.taskId == taskId }
-        }
-        try? data.write(to: photoDir.appendingPathComponent(entry.fileName))
-        progress.photos.insert(entry, at: 0)
+        let entry = PhotoEntry(id: id, taskId: taskId, caption: caption, date: f.string(from: now()), memberId: activeMemberId)
+        // Write the new file first, so a failed write never loses the old photo.
+        do { try data.write(to: photoDir.appendingPathComponent(entry.fileName)) } catch { return }
+        let old = photo(for: taskId)
+        // One change, so replacing a photo neither adds nor moves stars.
+        progress.photos = [entry] + progress.photos.filter { $0.taskId != taskId }
+        if let old { try? FileManager.default.removeItem(at: photoURL(old)) }
     }
     func deletePhoto(_ p: PhotoEntry) {
         try? FileManager.default.removeItem(at: photoURL(p))

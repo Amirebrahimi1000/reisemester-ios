@@ -34,8 +34,12 @@ extension GameStore {
     }
 
     func rawPoints(_ m: FamilyMember, today: Bool) -> Int {
-        if today { return max(0, ledger[Self.dayKey()]?[m.id] ?? 0) }
-        return max(0, ledger.values.reduce(0) { $0 + ($1[m.id] ?? 0) })
+        let day = Self.dayKey(now())
+        let legacy = today ? (legacyLedger[day]?[m.id] ?? 0) : legacyLedger.values.reduce(0) { $0 + ($1[m.id] ?? 0) }
+        let earned = credits.values.reduce(0) { sum, trip in
+            sum + trip.values.reduce(0) { $0 + ($1.memberId == m.id && (!today || $1.day == day) ? $1.stars : 0) }
+        }
+        return max(0, legacy + earned)
     }
     func fairPoints(_ m: FamilyMember, today: Bool) -> Int {
         Int((Double(rawPoints(m, today: today)) * m.factor).rounded())

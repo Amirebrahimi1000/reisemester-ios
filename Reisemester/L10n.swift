@@ -10,8 +10,10 @@ nonisolated enum AppLanguage: String, Codable, Sendable, CaseIterable, Identifia
 /// in UserDefaults by GameStore; Lang reads the same key so non-View code
 /// (models, level names) can localise too.
 nonisolated enum Lang {
+    /// Where the language is stored; GameStore points this at its own defaults.
+    nonisolated(unsafe) static var defaults: UserDefaults = .standard
     static var current: AppLanguage {
-        if let raw = UserDefaults.standard.string(forKey: "appLanguage"),
+        if let raw = defaults.string(forKey: "appLanguage"),
            let lang = AppLanguage(rawValue: raw) { return lang }
         return Locale.preferredLanguages.first?.hasPrefix("en") == true ? .en : .no
     }

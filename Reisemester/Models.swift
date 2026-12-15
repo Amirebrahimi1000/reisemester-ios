@@ -118,6 +118,13 @@ nonisolated struct PhotoEntry: Codable, Sendable, Identifiable, Hashable {
     var fileName: String { "\(id).jpg" }
 }
 
+/// Who earned one star item, on which day, and how many stars it was worth.
+nonisolated struct Credit: Codable, Sendable, Hashable {
+    let memberId: String
+    let day: String
+    let stars: Int
+}
+
 nonisolated struct Progress: Codable, Sendable {
     var bingo: [String: [String]] = [:]
     var quiz: [String: Bool] = [:]

@@ -65,6 +65,7 @@ class GameStore(
     private val tripsSer = ListSerializer(Trip.serializer())
     private val membersSer = ListSerializer(FamilyMember.serializer())
     private val ledgerSer = MapSerializer(String.serializer(), MapSerializer(String.serializer(), Int.serializer()))
+    private val creditsSer = MapSerializer(String.serializer(), MapSerializer(String.serializer(), Credit.serializer()))
     private val rewardsSer = ListSerializer(Reward.serializer())
     private val redemptionsSer = ListSerializer(Redemption.serializer())
 
@@ -108,9 +109,10 @@ class GameStore(
     var progress: Progress
         get() = _progress
         set(v) {
+            val old = _progress
             _progress = v
             save(Progress.serializer(), v, "progress.$activeTripId")
-            if (!suppress) onProgressChanged()
+            if (!suppress) onProgressChanged(old, v)
         }
 
     private var _members by mutableStateOf(
@@ -128,11 +130,17 @@ class GameStore(
         get() = _activeMemberId
         set(v) { _activeMemberId = v; kv.putString("activeMember", v) }
 
-    /** day -> member id -> raw stars earned */
-    private var _ledger by mutableStateOf(load(ledgerSer, "ledger") ?: emptyMap())
-    var ledger: Map<String, Map<String, Int>>
-        get() = _ledger
-        private set(v) { _ledger = v; save(ledgerSer, v, "ledger") }
+    /**
+     * Stars earned before credits existed: day -> member id -> raw stars.
+     * Read-only; kept so families who upgrade don't lose points.
+     */
+    val legacyLedger: Map<String, Map<String, Int>> = load(ledgerSer, "ledger") ?: emptyMap()
+
+    /** trip id -> star item key -> who earned it. The source of truth for each player's points. */
+    private var _credits by mutableStateOf(load(creditsSer, "credits") ?: emptyMap())
+    var credits: Map<String, Map<String, Credit>>
+        get() = _credits
+        private set(v) { _credits = v; save(creditsSer, v, "credits") }
 
     private var _rewards by mutableStateOf(load(rewardsSer, "rewards") ?: Reward.samples)
     var rewards: List<Reward>
@@ -170,16 +178,33 @@ class GameStore(
 
     private fun resync() { lastStars = stars; lastLevel = level.number }
 
-    private fun onProgressChanged() {
-        val s = stars
+    /**
+     * Credits each newly earned star item to the active player, and takes a
+     * removed item away from whoever earned it. An item that was already
+     * credited on this trip (e.g. redone after "reset trip") is not credited twice.
+     */
+    private fun onProgressChanged(old: Progress, new: Progress) {
+        val before = starItems(old)
+        val after = starItems(new)
+        val m = activeMember
+        val trip = activeTripId
+        val tripCredits = (credits[trip] ?: emptyMap()).toMutableMap()
+        var changed = false
+        for (key in before.keys - after.keys) {
+            if (tripCredits.remove(key) != null) changed = true
+        }
+        if (m != null) {
+            val day = dayKey()
+            for ((key, value) in after) if (key !in before && key !in tripCredits) {
+                tripCredits[key] = Credit(m.id, day, value)
+                changed = true
+            }
+        }
+        if (changed) credits = credits + (trip to tripCredits)
+
+        val s = after.values.sum()
         val delta = s - lastStars
         lastStars = s
-        val m = activeMember
-        if (delta != 0 && m != null) {
-            val day = dayKey()
-            val forDay = ledger[day] ?: emptyMap()
-            ledger = ledger + (day to (forDay + (m.id to ((forDay[m.id] ?: 0) + delta))))
-        }
         val lv = level
         if (lv.number > lastLevel) {
             celebrateToken += 1
@@ -298,15 +323,8 @@ class GameStore(
     val quizAnswered: Int get() = quizCategories.flatMap { it.questions }.count { progress.quiz[it.id] != null }
     val quizTotal: Int get() = quizCategories.sumOf { it.questions.size }
 
-    val stars: Int
-        get() {
-            val p = progress
-            val bonus = p.bingo.entries.sumOf { (k, v) -> Bingo.score(k, v.toSet()).bonus }
-            return p.bingo.values.sumOf { it.size } + bonus + p.quiz.values.count { it } * 2 + p.countries.size * 3 +
-                p.missions.size * 5 + p.plates.size * 2 + p.journal.size * 3 +
-                p.flags.size * 2 + p.achievements.size * 4 + p.taste.size * 2 +
-                p.photos.size * 3 + p.pauses.size * 3
-        }
+    /** Total stars for the active trip. Same items as the credits, so the two always agree. */
+    val stars: Int get() = starItems(progress).values.sum()
     val goalStars: Int get() = activeTrip.goalStars
     val level: Level
         get() {
@@ -339,8 +357,18 @@ class GameStore(
     }
 
     fun rawPoints(m: FamilyMember, today: Boolean): Int =
-        if (today) max(0, ledger[dayKey()]?.get(m.id) ?: 0)
-        else max(0, ledger.values.sumOf { it[m.id] ?: 0 })
+        max(0, legacyPoints(m, today) + creditPoints(m, today))
+
+    private fun legacyPoints(m: FamilyMember, today: Boolean): Int =
+        if (today) legacyLedger[dayKey()]?.get(m.id) ?: 0
+        else legacyLedger.values.sumOf { it[m.id] ?: 0 }
+
+    private fun creditPoints(m: FamilyMember, today: Boolean): Int {
+        val day = dayKey()
+        return credits.values.sumOf { trip ->
+            trip.values.sumOf { c -> if (c.memberId == m.id && (!today || c.day == day)) c.stars else 0 }
+        }
+    }
     fun fairPoints(m: FamilyMember, today: Boolean): Int = (rawPoints(m, today) * m.factor).roundToInt()
     fun standings(today: Boolean): List<Standing> =
         members.map { Standing(it, rawPoints(it, today), fairPoints(it, today)) }.sortedByDescending { it.fair }
@@ -368,6 +396,36 @@ class GameStore(
             "none", "", "🧭", Place("", 0.0, 0.0), Place("", 0.0, 0.0), emptyList(), 150, false, TravelMode.CAR,
         )
     }
+}
+
+/**
+ * Every star-earning item in a trip's progress, with its stars. The single
+ * definition of how stars are counted: GameStore.stars is the sum, and each
+ * key is credited to the player who earned it.
+ */
+fun starItems(p: Progress): Map<String, Int> {
+    val items = LinkedHashMap<String, Int>()
+    for ((cardId, cells) in p.bingo) {
+        cells.forEach { items["b:$it"] = 1 }
+        val sc = Bingo.score(cardId, cells.toSet())
+        val marked = cells.toSet()
+        fun full(line: List<Int>) = line.all { "$cardId-$it" in marked }
+        Bingo.rows.forEachIndexed { i, l -> if (full(l)) items["bb:$cardId:r$i"] = 3 }
+        Bingo.cols.forEachIndexed { i, l -> if (full(l)) items["bb:$cardId:c$i"] = 3 }
+        Bingo.diagonals.forEachIndexed { i, l -> if (full(l)) items["bb:$cardId:d$i"] = 5 }
+        if (sc.fullBoard) items["bb:$cardId:full"] = 15
+    }
+    p.quiz.forEach { (id, ok) -> if (ok) items["q:$id"] = 2 }
+    p.countries.forEach { items["c:$it"] = 3 }
+    p.missions.forEach { items["m:$it"] = 5 }
+    p.plates.forEach { items["pl:$it"] = 2 }
+    p.journal.forEach { items["j:${it.id}"] = 3 }
+    p.flags.forEach { items["f:$it"] = 2 }
+    p.achievements.forEach { items["a:$it"] = 4 }
+    p.taste.keys.forEach { items["t:$it"] = 2 }
+    p.photos.forEach { items["ph:${it.taskId}"] = 3 }
+    p.pauses.forEach { items["pa:$it"] = 3 }
+    return items
 }
 
 private fun List<String>.toggled(v: String): List<String> = if (v in this) this - v else this + v
