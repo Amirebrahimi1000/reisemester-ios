@@ -5,6 +5,9 @@ nonisolated struct FamilyMember: Codable, Identifiable, Hashable, Sendable {
     var name: String
     var avatar: String
     var age: Int
+    /// File name of a real profile photo in the app's `profiles/` folder, if any.
+    /// Optional, so data saved before photos existed decodes unchanged.
+    var photo: String? = nil
     var isAdult: Bool { age >= 18 }
     /// Younger players get a bonus so a 6-year-old and a 10-year-old compete on equal terms.
     var factor: Double { age < 7 ? 1.6 : age < 10 ? 1.3 : age < 13 ? 1.1 : 1.0 }
@@ -25,27 +28,40 @@ extension GameStore {
 
     /// Finishes the start page: creates the first player and marks the welcome as seen.
     /// Returns false (and changes nothing) if the name is blank.
+    /// An optional photo is saved for the first player; if it can't be used the player keeps the emoji.
     @discardableResult
-    func completeOnboarding(name: String, avatar: String, age: Int) -> Bool {
+    func completeOnboarding(name: String, avatar: String, age: Int, photo: Data? = nil) -> Bool {
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !n.isEmpty else { return false }
         let a = avatarChoices.contains(avatar) ? avatar : avatarChoices[0]
-        addMember(name: n, avatar: a, age: min(max(age, 3), 99))
+        let id = addMember(name: n, avatar: a, age: min(max(age, 3), 99))
+        if let photo { setMemberPhoto(memberId: id, data: photo) }
         playerName = n
         hasSeenWelcome = true
         return true
     }
 
-    func addMember(name: String, avatar: String, age: Int) {
+    /// Returns the new player's id.
+    @discardableResult
+    func addMember(name: String, avatar: String, age: Int) -> String {
         let m = FamilyMember(id: UUID().uuidString, name: name, avatar: avatar, age: age)
         members.append(m)
         if members.count == 1 || activeMemberId.isEmpty { activeMemberId = m.id }
+        return m.id
     }
-    func updateMember(_ m: FamilyMember) { if let i = members.firstIndex(where: { $0.id == m.id }) { members[i] = m } }
+    /// Updates name, emoji and age. The photo is left as stored: it only changes through
+    /// `setMemberPhoto` / `removeMemberPhoto`, so a stale copy can never point at a deleted file.
+    func updateMember(_ m: FamilyMember) {
+        guard let i = members.firstIndex(where: { $0.id == m.id }) else { return }
+        var updated = m
+        updated.photo = members[i].photo
+        members[i] = updated
+    }
     func deleteMember(_ id: String) {
-        guard members.count > 1 else { return }
+        guard members.count > 1, let gone = members.first(where: { $0.id == id }) else { return }
         members.removeAll { $0.id == id }
         if activeMemberId == id { activeMemberId = members.first?.id ?? "" }
+        if let file = gone.photo { removeProfileFile(file) }
     }
 
     func rawPoints(_ m: FamilyMember, today: Bool) -> Int {
@@ -74,15 +90,37 @@ extension GameStore {
     }
 }
 
+/// A player's picture: the real photo (round, filling the circle) if there is one, otherwise the emoji.
+/// Remote players and the QR code only ever have the emoji.
 struct AvatarBubble: View {
     let avatar: String
+    /// A stored profile photo (`GameStore.photoURL(for:)`).
+    var photo: URL? = nil
+    /// Photo bytes not saved yet (the start page draft).
+    var photoData: Data? = nil
     var size: CGFloat = 56
     var tint: Color = Theme.sign
+
+    private var image: UIImage? {
+        if let photoData { return UIImage(data: photoData) }
+        if let photo { return ProfilePhoto.image(at: photo) }
+        return nil
+    }
+
     var body: some View {
-        Text(avatar).font(.system(size: size * 0.56))
-            .frame(width: size, height: size)
-            .background(tint.opacity(0.35), in: Circle())
-            .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 2))
+        Group {
+            if let image {
+                Image(uiImage: image).resizable().scaledToFill()
+                    .frame(width: size, height: size)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+            } else {
+                Text(avatar).font(.system(size: size * 0.56))
+                    .frame(width: size, height: size)
+                    .background(tint.opacity(0.35), in: Circle())
+            }
+        }
+        .overlay(Circle().strokeBorder(Theme.outline, lineWidth: 2))
     }
 }
 
@@ -105,7 +143,7 @@ struct WhoPlaysSheet: View {
                             let on = store.activeMember?.id == m.id
                             Button { store.activeMemberId = m.id; dismiss() } label: {
                                 VStack(spacing: 8) {
-                                    AvatarBubble(avatar: m.avatar, size: 68, tint: Theme.palette[i % Theme.palette.count])
+                                    AvatarBubble(avatar: m.avatar, photo: store.photoURL(for: m), size: 68, tint: Theme.palette[i % Theme.palette.count])
                                     Text(m.name).font(.headline).lineLimit(1)
                                     Text(m.isAdult ? t("Voksen", "Grown-up") : t("\(m.age) år", "\(m.age) yrs")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
                                 }
@@ -147,6 +185,16 @@ struct MemberEditor: View {
     @State private var name = ""
     @State private var avatar = "🦊"
     @State private var age = 9
+    /// Photo change made in this sheet; applied on Save only.
+    @State private var photoChange = PhotoChange.unchanged
+    private enum PhotoChange { case unchanged, picked(Data), removed }
+
+    private var previewData: Data? { if case .picked(let d) = photoChange { return d } else { return nil } }
+    private var previewURL: URL? {
+        guard case .unchanged = photoChange, let m = member else { return nil }
+        return store.photoURL(for: store.members.first { $0.id == m.id } ?? m)
+    }
+    private var hasPhoto: Bool { previewData != nil || previewURL != nil }
 
     var body: some View {
         NavigationStack {
@@ -162,6 +210,13 @@ struct MemberEditor: View {
                             }.buttonStyle(.plain)
                         }
                     }
+                    HStack(alignment: .top, spacing: 14) {
+                        AvatarBubble(avatar: avatar, photo: previewURL, photoData: previewData, size: 64)
+                        ProfilePhotoPicker(hasPhoto: hasPhoto,
+                                           onPicked: { photoChange = .picked($0) },
+                                           onRemove: { photoChange = .removed })
+                    }
+                    .padding(.vertical, 4)
                 }
                 Section {
                     Stepper(t("Alder: \(age) år", "Age: \(age) years"), value: $age, in: 3...99)
@@ -175,8 +230,17 @@ struct MemberEditor: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(t("Lagre", "Save")) {
                         let n = name.trimmingCharacters(in: .whitespaces)
-                        if var m = member { m.name = n; m.avatar = avatar; m.age = age; store.updateMember(m) }
-                        else { store.addMember(name: n, avatar: avatar, age: age) }
+                        let id: String
+                        if var m = member { m.name = n; m.avatar = avatar; m.age = age; store.updateMember(m); id = m.id }
+                        else { id = store.addMember(name: n, avatar: avatar, age: age) }
+                        switch photoChange {
+                        case .unchanged: break
+                        case .picked(let data):
+                            if !store.setMemberPhoto(memberId: id, data: data) {
+                                store.toast = Toast(text: t("Klarte ikke å bruke bildet. Prøv et annet.", "Couldn't use that photo. Try another one."))
+                            }
+                        case .removed: store.removeMemberPhoto(memberId: id)
+                        }
                         dismiss()
                     }.disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
@@ -211,7 +275,7 @@ struct LeaderboardView: View {
                         HStack(spacing: 12) {
                             Text(i == 0 && r.fair > 0 ? "🥇" : i == 1 && r.fair > 0 ? "🥈" : i == 2 && r.fair > 0 ? "🥉" : "\(i + 1)")
                                 .font(.title3.weight(.heavy)).frame(width: 32)
-                            AvatarBubble(avatar: r.member.avatar, size: 44, tint: r.device == nil ? tint(r.member) : Theme.muted)
+                            AvatarBubble(avatar: r.member.avatar, photo: r.device == nil ? store.photoURL(for: r.member) : nil, size: 44, tint: r.device == nil ? tint(r.member) : Theme.muted)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(r.member.name).font(.headline)
                                 Text(r.member.isAdult ? t("Voksne", "Grown-ups") : t("Barna", "Kids")).font(.caption.weight(.semibold)).foregroundStyle(Theme.muted)
@@ -248,7 +312,7 @@ struct LeaderboardView: View {
         VStack(spacing: 8) {
             if let top, top.fair > 0 {
                 Text(today ? t("🏆 Dagens vinner", "🏆 Today's winner") : t("🏆 Størst totalt", "🏆 Top overall")).font(.headline.weight(.heavy))
-                AvatarBubble(avatar: top.member.avatar, size: 84, tint: .white)
+                AvatarBubble(avatar: top.member.avatar, photo: top.device == nil ? store.photoURL(for: top.member) : nil, size: 84, tint: .white)
                 Text(top.member.name).font(.system(size: 30, weight: .heavy, design: .rounded))
                 Text("\(top.fair) ⭐").font(.title3.weight(.bold))
             } else {

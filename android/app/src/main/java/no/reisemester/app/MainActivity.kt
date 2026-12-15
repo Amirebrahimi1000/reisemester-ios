@@ -85,7 +85,17 @@ import no.reisemester.app.ui.ConfettiOverlay
 import no.reisemester.app.ui.LocalNav
 import no.reisemester.app.ui.LocalPageVisible
 import no.reisemester.app.ui.LocalStore
-import no.reisemester.app.ui.AvatarBubble
+import no.reisemester.app.ui.DraftAvatarBubble
+import no.reisemester.app.ui.ProfileDraft
+import no.reisemester.app.ui.ProfilePhotoButtons
+import no.reisemester.app.ui.writeDraftAsProfilePhoto
+import no.reisemester.app.core.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.UUID
 import no.reisemester.app.ui.Navigator
 import no.reisemester.app.ui.ReisemesterTheme
 import no.reisemester.app.ui.SignButton
@@ -100,6 +110,8 @@ class MainActivity : ComponentActivity() {
         AppData.init(this)
         Speaker.init(this)
         BadgeSeenStore.init(this)
+        // A fresh start (not a restore after the system closed the app): no start-page draft photo is in use.
+        if (savedInstanceState == null) ProfileDraft.clearAll(this)
         val store = StoreHolder.get(this)
         setContent {
             ReisemesterTheme {
@@ -124,6 +136,10 @@ fun RootView() {
     var draftName by rememberSaveable { mutableStateOf("") }
     var draftAvatar by rememberSaveable { mutableStateOf("🦊") }
     var draftAge by rememberSaveable { mutableIntStateOf(9) }
+    // The chosen photo is kept as a file in the cache folder (already 512 × 512 JPEG) and only its
+    // path is held here: bytes don't belong in a Bundle, but a path does, so the photo survives a
+    // language switch, rotation and the system closing the app while the camera is open.
+    var draftPhoto by rememberSaveable { mutableStateOf<String?>(null) }
     Box(Modifier.fillMaxSize().background(Theme.canvas)) {
         key(store.language) {
             when {
@@ -131,6 +147,7 @@ fun RootView() {
                     name = draftName, onName = { draftName = it },
                     avatar = draftAvatar, onAvatar = { draftAvatar = it },
                     age = draftAge, onAge = { draftAge = it },
+                    photo = draftPhoto, onPhoto = { draftPhoto = it },
                 )
                 !store.hasTrips -> {
                     val nav = remember { Navigator() }
@@ -219,17 +236,49 @@ fun StartView(
     name: String, onName: (String) -> Unit,
     avatar: String, onAvatar: (String) -> Unit,
     age: Int, onAge: (Int) -> Unit,
+    photo: String?, onPhoto: (String?) -> Unit,
 ) {
     val store = LocalStore.current
     val focus = LocalFocusManager.current
-    val valid = name.trim().isNotEmpty()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    val valid = name.trim().isNotEmpty() && !saving
+
+    fun start() {
+        if (saving) return
+        val draft = photo
+        if (draft == null) {
+            store.completeOnboarding(name, avatar, age)
+            return
+        }
+        saving = true
+        scope.launch {
+            val app = context.applicationContext
+            val memberId = UUID.randomUUID().toString()
+            var file: String? = null
+            try {
+                // Write the photo off the main thread, then create the player on the main thread.
+                withContext(Dispatchers.IO) { file = writeDraftAsProfilePhoto(app, store, memberId, draft) }
+                val ok = store.completeOnboardingWithPhotoFile(memberId, name, avatar, age, file)
+                if (ok && file == null) {
+                    store.toast = Toast(t("Klarte ikke å lagre bildet. Du kan legge det til senere.", "Couldn't save the photo. You can add it later."))
+                }
+                file = null // now owned by the player (or already discarded)
+                if (ok) { ProfileDraft.delete(app, draft); onPhoto(null) }
+            } finally {
+                file?.let { store.discardProfilePhoto(it) }
+                saving = false
+            }
+        }
+    }
     Column(
         Modifier.fillMaxSize().background(Theme.canvas).safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Spacer(Modifier.height(24.dp))
-        AvatarBubble(avatar, size = 110.dp)
+        DraftAvatarBubble(avatar, photo, size = 110.dp)
         Text("Reisemester", fontSize = 40.sp, fontWeight = FontWeight.Black, color = Theme.ink)
         Text(
             t("Spill, quiz og oppdrag for hele familiens reise – helt uten nett.", "Games, quiz and challenges for the whole family's journey – completely offline."),
@@ -269,6 +318,11 @@ fun StartView(
                     }
                 }
             }
+            ProfilePhotoButtons(
+                hasPhoto = photo != null,
+                onPicked = { onPhoto(it) },
+                onRemove = { ProfileDraft.delete(context.applicationContext, photo); onPhoto(null) },
+            )
         }
         StartSection(t("Hvor gammel er du?", "How old are you?")) {
             AgeStepper(age, onChange = onAge)
@@ -276,7 +330,7 @@ fun StartView(
                 fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
         }
         SignButton(t("Start reisen! 🎉", "Start the journey! 🎉"), enabled = valid, modifier = Modifier.padding(horizontal = 24.dp)) {
-            store.completeOnboarding(name, avatar, age)
+            start()
         }
         Text(t("Ingen konto. Alt lagres på denne telefonen.", "No account needed. Everything is saved on this phone."),
             fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)

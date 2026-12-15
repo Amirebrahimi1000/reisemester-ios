@@ -8,6 +8,9 @@
 
 import Foundation
 import Testing
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 @testable import Reisemester
 
 /// Serialized: the language lives in a shared static (Lang), so tests must not run in parallel.
@@ -552,5 +555,178 @@ struct GameStoreTests {
         #expect(s.completeOnboarding(name: "Ola", avatar: "not-an-avatar", age: 200))
         #expect(s.members.first?.avatar == "🦊")
         #expect(s.members.first?.age == 99)
+    }
+
+    // MARK: Profile photos
+
+    /// A store whose profile photos go to a fresh temp folder.
+    private func photoStore() -> (GameStore, URL) {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("profiles-\(UUID().uuidString)", isDirectory: true)
+        return (GameStore(defaults: freshDefaults(), profilesDir: dir), dir)
+    }
+    /// A real, non-square PNG image.
+    private func imageData(width: Int = 800, height: Int = 600) -> Data {
+        let ctx = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        ctx.setFillColor(red: 0.2, green: 0.5, blue: 0.9, alpha: 1)
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
+        let out = NSMutableData()
+        let dest = CGImageDestinationCreateWithData(out, UTType.png.identifier as CFString, 1, nil)!
+        CGImageDestinationAddImage(dest, ctx.makeImage()!, nil)
+        CGImageDestinationFinalize(dest)
+        return out as Data
+    }
+    private func files(_ dir: URL) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).sorted()
+    }
+
+    @Test func settingAPhotoWritesTheFileAndSetsTheField() throws {
+        let (s, dir) = photoStore()
+        let id = s.addMember(name: "Ida", avatar: "🦊", age: 6)
+        #expect(s.setMemberPhoto(memberId: id, data: imageData()))
+        let m = try #require(s.members.first)
+        let name = try #require(m.photo)
+        #expect(name.hasPrefix("\(id)-") && name.hasSuffix(".jpg"))
+        #expect(files(dir) == [name])
+        let url = try #require(s.photoURL(for: m))
+        #expect(FileManager.default.fileExists(atPath: url.path))
+        #expect(m.avatar == "🦊") // the emoji stays as the fallback
+    }
+
+    @Test func replacingAPhotoUsesANewNameAndDeletesTheOldFile() throws {
+        let (s, dir) = photoStore()
+        let id = s.addMember(name: "Ida", avatar: "🦊", age: 6)
+        #expect(s.setMemberPhoto(memberId: id, data: imageData()))
+        let first = try #require(s.members[0].photo)
+        #expect(s.setMemberPhoto(memberId: id, data: imageData(width: 300, height: 900)))
+        let second = try #require(s.members[0].photo)
+        #expect(first != second)
+        #expect(files(dir) == [second])
+    }
+
+    @Test func removingAPhotoDeletesTheFile() {
+        let (s, dir) = photoStore()
+        let id = s.addMember(name: "Ida", avatar: "🦊", age: 6)
+        s.setMemberPhoto(memberId: id, data: imageData())
+        s.removeMemberPhoto(memberId: id)
+        #expect(s.members[0].photo == nil)
+        #expect(s.photoURL(for: s.members[0]) == nil)
+        #expect(files(dir).isEmpty)
+    }
+
+    @Test func deletingAPlayerDeletesTheirPhoto() {
+        let (s, dir) = photoStore()
+        let keep = s.addMember(name: "Pappa", avatar: "🐻", age: 40)
+        let gone = s.addMember(name: "Ida", avatar: "🦊", age: 6)
+        s.setMemberPhoto(memberId: keep, data: imageData())
+        s.setMemberPhoto(memberId: gone, data: imageData())
+        let kept = s.members[0].photo!
+        s.deleteMember(gone)
+        #expect(s.members.map(\.id) == [keep])
+        #expect(files(dir) == [kept])
+    }
+
+    @Test func invalidImageChangesNothing() throws {
+        let (s, dir) = photoStore()
+        let id = s.addMember(name: "Ida", avatar: "🦊", age: 6)
+        #expect(!s.setMemberPhoto(memberId: id, data: Data("not an image".utf8)))
+        #expect(s.members[0].photo == nil)
+        #expect(files(dir).isEmpty)
+        // With a photo already set, a bad replacement keeps the old one.
+        #expect(s.setMemberPhoto(memberId: id, data: imageData()))
+        let before = try #require(s.members[0].photo)
+        #expect(!s.setMemberPhoto(memberId: id, data: Data()))
+        #expect(!s.setMemberPhoto(memberId: "no-such-player", data: imageData()))
+        #expect(s.members[0].photo == before)
+        #expect(files(dir) == [before])
+    }
+
+    @Test func updatingAPlayerKeepsTheStoredPhoto() throws {
+        let (s, _) = photoStore()
+        let id = s.addMember(name: "Ida", avatar: "🦊", age: 6)
+        var stale = s.members[0] // copy taken before the photo was set (e.g. an open editor)
+        s.setMemberPhoto(memberId: id, data: imageData())
+        let photo = try #require(s.members[0].photo)
+        stale.name = "Ida Marie"
+        s.updateMember(stale)
+        #expect(s.members[0].name == "Ida Marie")
+        #expect(s.members[0].photo == photo)
+    }
+
+    @Test func oldSavedPlayersWithoutPhotoStillLoad() throws {
+        let json = #"[{"id":"a","name":"Ida","avatar":"🦊","age":6}]"#
+        let decoded = try JSONDecoder().decode([FamilyMember].self, from: Data(json.utf8))
+        #expect(decoded == [FamilyMember(id: "a", name: "Ida", avatar: "🦊", age: 6)])
+        #expect(decoded[0].photo == nil)
+        // And through the store, as after an app update.
+        let d = freshDefaults()
+        d.set(Data(json.utf8), forKey: "members")
+        let s = GameStore(defaults: d, profilesDir: FileManager.default.temporaryDirectory)
+        #expect(s.members.first?.name == "Ida")
+        #expect(s.members.first?.photo == nil)
+    }
+
+    @Test func photoSurvivesARestart() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("profiles-\(UUID().uuidString)", isDirectory: true)
+        let d = freshDefaults()
+        let s1 = GameStore(defaults: d, profilesDir: dir)
+        let id = s1.addMember(name: "Ida", avatar: "🦊", age: 6)
+        s1.setMemberPhoto(memberId: id, data: imageData())
+        let s2 = GameStore(defaults: d, profilesDir: dir)
+        #expect(s2.members[0].photo == s1.members[0].photo)
+        #expect(s2.photoURL(for: s2.members[0]) != nil)
+    }
+
+    @Test func onboardingWithAPhoto() throws {
+        let (s, dir) = photoStore()
+        #expect(s.completeOnboarding(name: "Ida", avatar: "🐼", age: 6, photo: imageData()))
+        let m = try #require(s.members.first)
+        #expect(m.avatar == "🐼")
+        let name = try #require(m.photo)
+        #expect(files(dir) == [name])
+        // A photo that can't be used still creates the player, with the emoji.
+        let (s2, dir2) = photoStore()
+        #expect(s2.completeOnboarding(name: "Ola", avatar: "🐼", age: 8, photo: Data("x".utf8)))
+        #expect(s2.members.first?.photo == nil)
+        #expect(files(dir2).isEmpty)
+    }
+
+    @Test func shareCodeNeverContainsThePhoto() throws {
+        let (s, _) = photoStore()
+        let id = s.addMember(name: "Ida", avatar: "🦊", age: 6)
+        s.setMemberPhoto(memberId: id, data: imageData())
+        let photo = try #require(s.members[0].photo)
+        let code = s.shareCode()
+        #expect(!code.contains(photo))
+        #expect(!code.contains(".jpg"))
+        #expect(!code.contains("photo"))
+        #expect(s.makeShareSnapshot().m.first?.a == "🦊")
+        // Remote players come back emoji-only.
+        let other = GameStore(defaults: freshDefaults(), profilesDir: FileManager.default.temporaryDirectory)
+        #expect(other.importShareCode(code).isSuccess)
+        let remote = try #require(other.remotePlayers(today: false).first)
+        #expect(remote.member.photo == nil)
+        #expect(other.photoURL(for: remote.member) == nil)
+    }
+
+    @Test func photoIsCroppedTo512SquareJPEG() throws {
+        for (w, h) in [(800, 600), (300, 1200), (100, 100)] {
+            let out = try #require(ProfilePhoto.normalized(imageData(width: w, height: h)))
+            let src = try #require(CGImageSourceCreateWithData(out as CFData, nil))
+            #expect(CGImageSourceGetType(src) as String? == UTType.jpeg.identifier)
+            let props = try #require(CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any])
+            #expect(props[kCGImagePropertyPixelWidth] as? Int == 512)
+            #expect(props[kCGImagePropertyPixelHeight] as? Int == 512)
+        }
+        #expect(ProfilePhoto.normalized(Data("nope".utf8)) == nil)
+    }
+
+    @Test func photoURLRejectsPaths() {
+        let (s, _) = photoStore()
+        var m = FamilyMember(id: "a", name: "Ida", avatar: "🦊", age: 6)
+        m.photo = "../secret.jpg"
+        #expect(s.photoURL(for: m) == nil)
+        m.photo = "a-1.jpg"
+        #expect(s.photoURL(for: m)?.lastPathComponent == "a-1.jpg")
     }
 }

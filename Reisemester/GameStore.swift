@@ -43,10 +43,13 @@ final class GameStore {
     private let defaults: UserDefaults
     /// The clock, injectable so tests can move between days.
     let now: () -> Date
+    /// Where profile photos are stored (the app's own `profiles/` folder). Injectable so tests use a temp folder.
+    let profilesDir: URL
 
-    init(defaults d: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
+    init(defaults d: UserDefaults = .standard, now: @escaping () -> Date = Date.init, profilesDir: URL? = nil) {
         defaults = d
         self.now = now
+        self.profilesDir = profilesDir ?? ProfilePhoto.defaultDirectory
         Lang.defaults = d
         let savedTrips = Self.load([Trip].self, key: "userTrips", from: d) ?? []
         let savedId = d.string(forKey: "activeTrip") ?? ""

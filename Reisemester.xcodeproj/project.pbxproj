@@ -405,7 +405,7 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Reisemester bruker posisjonen din for å sjekke deg inn i landet du er i og vise hvor langt det er igjen. Posisjonen sendes ikke noe sted. / Reisemester uses your location to check you in to the country you are in and show how far is left. Your location is never sent anywhere.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Reisemester bruker kameraet til fotojakten og til å skanne poengtavla fra en annen telefon. Bildene lagres bare på telefonen. / Reisemester uses the camera for the photo hunt and to scan the leaderboard from another phone. Photos stay on the phone.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Reisemester bruker kameraet til profilbilder, fotojakten og til å skanne poengtavla fra en annen telefon. Bildene lagres bare på telefonen. / Reisemester uses the camera for profile photos, the photo hunt and to scan the leaderboard from another phone. Photos stay on the phone.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -439,7 +439,7 @@
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Reisemester bruker posisjonen din for å sjekke deg inn i landet du er i og vise hvor langt det er igjen. Posisjonen sendes ikke noe sted. / Reisemester uses your location to check you in to the country you are in and show how far is left. Your location is never sent anywhere.";
-				INFOPLIST_KEY_NSCameraUsageDescription = "Reisemester bruker kameraet til fotojakten og til å skanne poengtavla fra en annen telefon. Bildene lagres bare på telefonen. / Reisemester uses the camera for the photo hunt and to scan the leaderboard from another phone. Photos stay on the phone.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Reisemester bruker kameraet til profilbilder, fotojakten og til å skanne poengtavla fra en annen telefon. Bildene lagres bare på telefonen. / Reisemester uses the camera for profile photos, the photo hunt and to scan the leaderboard from another phone. Photos stay on the phone.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				LD_RUNPATH_SEARCH_PATHS = (

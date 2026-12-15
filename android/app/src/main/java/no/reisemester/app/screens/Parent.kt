@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import no.reisemester.app.core.Reward
 import no.reisemester.app.core.t
 import no.reisemester.app.ui.AvatarBubble
+import no.reisemester.app.ui.MemberAvatarInline
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.Page
 import no.reisemester.app.ui.Sheet
@@ -210,7 +211,7 @@ fun RewardsScreen() {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    AvatarBubble(m.avatar, size = 60.dp)
+                    AvatarBubble(m, size = 60.dp)
                     Column {
                         Text(t("${m.name} har", "${m.name} has"), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -255,7 +256,8 @@ fun RewardsScreen() {
                     val who = store.members.firstOrNull { it.id == h.memberId }
                     Row(Modifier.fillMaxWidth().signCard().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("${h.emoji} ${h.rewardTitle}", fontSize = 15.sp, color = Theme.ink, modifier = Modifier.weight(1f))
-                        Text("${who?.avatar ?: ""} −${h.cost} ⭐", fontSize = 15.sp, color = Theme.muted)
+                        if (who != null) MemberAvatarInline(who, size = 22.dp, emojiSize = 15.sp)
+                        Text(" −${h.cost} ⭐", fontSize = 15.sp, color = Theme.muted)
                     }
                 }
             }
@@ -309,8 +311,9 @@ fun ParentPanelSheet(onDismiss: () -> Unit) {
             ParentSectionHeader(t("Stjernesaldo", "Star balance"))
             Column(Modifier.fillMaxWidth().signCard()) {
                 store.members.forEach { m ->
-                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${m.avatar} ${m.name}", fontSize = 17.sp, color = Theme.ink, modifier = Modifier.weight(1f))
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MemberAvatarInline(m, size = 26.dp, emojiSize = 17.sp)
+                        Text(m.name, fontSize = 17.sp, color = Theme.ink, modifier = Modifier.weight(1f))
                         Text("${store.balance(m)} ⭐", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Theme.ink)
                     }
                 }

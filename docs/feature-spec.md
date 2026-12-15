@@ -22,6 +22,26 @@ stort valgt profilbilde, «Reisemester», slagord, språkvelger, `t("Hva heter d
 - `completeOnboarding(name, avatar, age)` trimmer navnet, avviser tomt navn, bruker første avatar hvis den ukjent, begrenser alder til 3–99, lager første spiller og setter `playerName` og `hasSeenWelcome`.
 - Deretter vises «Lag tur» som før.
 
+## 0b. Ekte bilde som profilbilde
+
+Hver spiller har alltid en emoji (`avatar`) og kan i tillegg ha et ekte bilde.
+
+- Modell: `FamilyMember.photo: String?` = filnavn i appens egen mappe `profiles/` (f.eks. `<memberId>-<tilfeldig>.jpg`). Feltet er valgfritt, så gamle data leses uendret.
+- Lagring: bildet beskjæres til kvadrat i midten, skaleres til 512 × 512 px og lagres som JPEG kvalitet 0,8.
+  Ny fil skrives ferdig **før** spilleren oppdateres; gammel fil slettes **etter**. Feiler skrivingen, endres ingenting.
+  Hver nye fil får nytt navn (ingen overskriving av en fil som vises).
+- Store-API (likt på begge): `setMemberPhoto(memberId, imageBytes) -> Bool`, `removeMemberPhoto(memberId)`, `photoFile(member) -> fil/URL?`.
+  `deleteMember` sletter også bildefilen. `completeOnboarding(name, avatar, age, photo: bytes?)` lagrer bildet for første spiller.
+- Visning: `AvatarBubble` tar spilleren (eller emoji + valgfri bildefil) og viser bildet rundt beskåret, ellers emojien. Brukes overalt der spilleren vises (startside, hjem-pillen, spillervelger, familie, poengtavle, belønninger).
+- Hvor bildet IKKE brukes: QR-deling (bare emoji, for at koden skal være liten nok), tekst i toasts, delt tekst og utskrift av reiseoppsummering.
+  Fjernspillere fra en annen telefon vises alltid med emoji.
+- Velge bilde: under profilbilde-rutenettet knappene `t("Ta bilde", "Take photo")` og `t("Velg fra bilder", "Choose from photos")`,
+  og når et bilde er valgt `t("Fjern bilde", "Remove photo")`. Emoji-rutenettet står igjen og velger emojien (brukes som reserve og i QR).
+  Hint: `t("Bildet blir bare på denne telefonen. Deler dere poengtavla med QR, vises emojien.", "The photo stays on this phone. If you share the leaderboard by QR, the emoji is shown.")`.
+  Samme valg finnes når man redigerer en spiller (Familie / foreldremodus).
+  iOS: `PhotosPicker` og kamera via `UIImagePickerController` (kamera-tekst finnes). Android: Photo Picker (`PickVisualMedia`, ingen tillatelse) og kamera som i fotojakten.
+- Startsiden: valgt bilde vises i den store sirkelen øverst; utkastet (bildebytes) overlever språkbytte som resten av utkastet.
+
 ## 1. Poeng (eksisterer)
 
 - `starItems(progress)` er den eneste definisjonen av hvordan stjerner telles.

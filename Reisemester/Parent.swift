@@ -133,7 +133,7 @@ struct RewardsView: View {
             VStack(spacing: 14) {
                 if let m {
                     HStack(spacing: 14) {
-                        AvatarBubble(avatar: m.avatar, size: 60)
+                        AvatarBubble(avatar: m.avatar, photo: store.photoURL(for: m), size: 60)
                         VStack(alignment: .leading) {
                             Text(t("\(m.name) har", "\(m.name) has")).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.muted)
                             HStack(spacing: 4) { Text("\(store.balance(m))").font(.system(size: 36, weight: .heavy, design: .rounded)); Image(systemName: "star.fill").foregroundStyle(Theme.sign) }
@@ -164,7 +164,11 @@ struct RewardsView: View {
                     Text(t("Innløst", "Redeemed")).font(.headline).foregroundStyle(Theme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                     ForEach(store.redemptions.prefix(8)) { h in
                         let who = store.members.first { $0.id == h.memberId }
-                        HStack { Text("\(h.emoji) \(h.rewardTitle)"); Spacer(); Text("\(who?.avatar ?? "") −\(h.cost) ⭐").foregroundStyle(Theme.muted) }
+                        HStack {
+                            Text("\(h.emoji) \(h.rewardTitle)"); Spacer()
+                            if let who { AvatarBubble(avatar: who.avatar, photo: store.photoURL(for: who), size: 26) }
+                            Text("−\(h.cost) ⭐").foregroundStyle(Theme.muted)
+                        }
                             .font(.subheadline).foregroundStyle(Theme.ink).padding(12).signCard()
                     }
                 }
@@ -206,7 +210,10 @@ struct ParentPanel: View {
 
                 Section(t("Stjernesaldo", "Star balance")) {
                     ForEach(store.members) { m in
-                        HStack { Text("\(m.avatar) \(m.name)"); Spacer(); Text("\(store.balance(m)) ⭐").fontWeight(.bold) }
+                        HStack(spacing: 10) {
+                            AvatarBubble(avatar: m.avatar, photo: store.photoURL(for: m), size: 32)
+                            Text(m.name); Spacer(); Text("\(store.balance(m)) ⭐").fontWeight(.bold)
+                        }
                     }
                 }
                 Section(t("Belønninger", "Rewards")) {

@@ -71,6 +71,17 @@ import no.reisemester.app.core.Standing
 import no.reisemester.app.core.avatarChoices
 import no.reisemester.app.core.t
 import no.reisemester.app.ui.AvatarBubble
+import no.reisemester.app.ui.ProfileDraft
+import no.reisemester.app.ui.ProfilePhotoButtons
+import no.reisemester.app.ui.writeDraftAsProfilePhoto
+import no.reisemester.app.core.Toast
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.UUID
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.MascotView
 import no.reisemester.app.ui.Page
@@ -118,7 +129,7 @@ fun WhoPlaysSheet(onDismiss: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        AvatarBubble(m.avatar, size = 68.dp, tint = palette[i % palette.size])
+                        AvatarBubble(m, size = 68.dp, tint = palette[i % palette.size])
                         Text(m.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (m.isAdult) t("Voksen", "Grown-up") else t("${m.age} år", "${m.age} yrs"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Theme.muted)
                     }
@@ -177,7 +188,25 @@ fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
         mutableStateOf(member?.avatar ?: (avatarChoices.firstOrNull { a -> store.members.none { it.avatar == a } } ?: "🦊"))
     }
     var age by remember { mutableIntStateOf(member?.age ?: 9) }
-    val valid = name.trim().isNotEmpty()
+    val context = LocalContext.current
+    val app = context.applicationContext
+    val scope = rememberCoroutineScope()
+    // Photo choice, applied only on "Lagre": a new draft file (already 512 × 512), or removing the saved photo.
+    var draftPhoto by remember { mutableStateOf<String?>(null) }
+    var removePhoto by remember { mutableStateOf(false) }
+    var saving by remember { mutableStateOf(false) }
+    val memberId = remember { member?.id ?: UUID.randomUUID().toString() }
+    val live = store.members.firstOrNull { it.id == memberId }
+    val savedPhoto = live?.let { store.photoFile(it) }?.takeIf { !removePhoto }
+    val valid = name.trim().isNotEmpty() && !saving
+
+    /** Main thread: saves name/avatar/age and the photo choice in one go. */
+    fun commit(n: String, photoFile: String?) {
+        if (member != null) store.updateMember(member.copy(name = n, avatar = avatar, age = age))
+        else store.addMember(n, avatar, age, id = memberId)
+        if (photoFile != null) store.applyMemberPhoto(memberId, photoFile)
+        else if (removePhoto) store.removeMemberPhoto(memberId)
+    }
 
     Sheet(
         title = if (member == null) t("Ny spiller", "New player") else t("Rediger", "Edit"),
@@ -187,10 +216,32 @@ fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
         confirmEnabled = valid,
         onConfirm = {
             val n = name.trim()
-            if (n.isNotEmpty()) {
-                if (member != null) store.updateMember(member.copy(name = n, avatar = avatar, age = age))
-                else store.addMember(n, avatar, age)
-                onDismiss()
+            val draft = draftPhoto
+            if (n.isNotEmpty() && !saving) {
+                if (draft == null) {
+                    commit(n, null)
+                    onDismiss()
+                } else {
+                    saving = true
+                    scope.launch {
+                        var file: String? = null
+                        try {
+                            // Write the file off the main thread; apply it on the main thread.
+                            withContext(Dispatchers.IO) { file = writeDraftAsProfilePhoto(app, store, memberId, draft) }
+                            if (file == null) {
+                                store.toast = Toast(t("Klarte ikke å lagre bildet. Du kan legge det til senere.", "Couldn't save the photo. You can add it later."))
+                            }
+                            commit(n, file)
+                            file = null // owned by the player now (or discarded by the store)
+                            ProfileDraft.delete(app, draft)
+                            onDismiss()
+                        } finally {
+                            // Cancelled (sheet closed) before the player was updated: leave nothing behind.
+                            file?.let { store.discardProfilePhoto(it) }
+                            saving = false
+                        }
+                    }
+                }
             }
         },
     ) {
@@ -210,6 +261,9 @@ fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
             )
             FamilySectionHeader(t("Figur", "Character"))
             Column(Modifier.fillMaxWidth().signCard().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AvatarBubble(avatar, size = 84.dp, photo = draftPhoto?.let { File(it) } ?: savedPhoto)
+                }
                 avatarChoices.chunked(5).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         row.forEach { a ->
@@ -224,6 +278,11 @@ fun MemberEditorSheet(member: FamilyMember?, onDismiss: () -> Unit) {
                         }
                     }
                 }
+                ProfilePhotoButtons(
+                    hasPhoto = draftPhoto != null || savedPhoto != null,
+                    onPicked = { path -> ProfileDraft.delete(app, draftPhoto); draftPhoto = path; removePhoto = false },
+                    onRemove = { ProfileDraft.delete(app, draftPhoto); draftPhoto = null; removePhoto = true },
+                )
             }
             Spacer(Modifier.height(8.dp))
             Box(Modifier.fillMaxWidth().signCard().padding(horizontal = 14.dp, vertical = 6.dp)) {
@@ -302,7 +361,7 @@ fun LeaderboardScreen() {
                         }
                         Text(medal, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Theme.ink,
                             textAlign = TextAlign.Center, modifier = Modifier.width(32.dp))
-                        AvatarBubble(r.member.avatar, size = 44.dp, tint = tint(r.member))
+                        AvatarBubble(r.member, size = 44.dp, tint = tint(r.member))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(r.member.name, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Theme.ink)
                             val team = if (r.member.isAdult) t("Voksne", "Grown-ups") else t("Barna", "Kids")
@@ -345,7 +404,7 @@ private fun LeaderboardWinnerCard(top: Standing?, today: Boolean) {
     ) {
         if (top != null && top.fair > 0) {
             Text(if (today) t("🏆 Dagens vinner", "🏆 Today's winner") else t("🏆 Størst totalt", "🏆 Top overall"), fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
-            AvatarBubble(top.member.avatar, size = 84.dp, tint = Color.White)
+            AvatarBubble(top.member, size = 84.dp, tint = Color.White)
             Text(top.member.name, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, color = Theme.fixedInk)
             Text("${top.fair} ⭐", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Theme.fixedInk)
         } else {

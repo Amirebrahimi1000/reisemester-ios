@@ -92,7 +92,11 @@ struct HomeView: View {
             HStack {
                 Button { showWho = true } label: {
                     HStack(spacing: 8) {
-                        Text(store.activeMember?.avatar ?? "🦊").font(.title2)
+                        if let m = store.activeMember, let url = store.photoURL(for: m) {
+                            AvatarBubble(avatar: m.avatar, photo: url, size: 32)
+                        } else {
+                            Text(store.activeMember?.avatar ?? "🦊").font(.title2)
+                        }
                         Text(t("Hei", "Hi") + ", \(store.activeName)!").font(.title3.weight(.heavy))
                         Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.bold))
                     }

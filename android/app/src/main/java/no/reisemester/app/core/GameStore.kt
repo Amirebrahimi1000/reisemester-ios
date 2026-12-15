@@ -70,6 +70,8 @@ class GameStore(
     private val today: () -> LocalDate = { LocalDate.now() },
     /** Current time in Unix seconds (injectable for tests). */
     private val nowSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+    /** Crops/scales profile photos. Injectable so unit tests run without android.graphics. */
+    private val photoEncoder: ProfilePhotoEncoder = AndroidProfilePhotoEncoder,
 ) {
     private val tripsSer = ListSerializer(Trip.serializer())
     private val membersSer = ListSerializer(FamilyMember.serializer())
@@ -194,6 +196,7 @@ class GameStore(
         Lang.current = _language
         lastStars = stars
         lastLevel = level.number
+        cleanUpProfilePhotos()
     }
 
     private fun resync() { lastStars = stars; lastLevel = level.number }
@@ -372,26 +375,148 @@ class GameStore(
      * Finishes the start page: creates the first player and marks the welcome as seen.
      * Returns false (and changes nothing) if the name is blank.
      */
-    fun completeOnboarding(name: String, avatar: String, age: Int): Boolean {
+    fun completeOnboarding(name: String, avatar: String, age: Int, photo: ByteArray? = null): Boolean {
+        if (name.trim().isEmpty()) return false
+        val id = UUID.randomUUID().toString()
+        // A photo that can't be saved doesn't stop the start: the player keeps the emoji.
+        val file = photo?.let { writeProfilePhoto(id, it) }
+        return completeOnboardingWithPhotoFile(id, name, avatar, age, file)
+    }
+
+    /**
+     * Main thread. Same as [completeOnboarding], for a photo already written off the main
+     * thread by [writeProfilePhoto] for [memberId]. If it returns false, the file was discarded.
+     */
+    fun completeOnboardingWithPhotoFile(memberId: String, name: String, avatar: String, age: Int, photoFile: String?): Boolean {
         val n = name.trim()
-        if (n.isEmpty()) return false
+        val file = photoFile?.takeIf { isOwnProfileFile(memberId, it) }
+        if (n.isEmpty() || memberId.isBlank() || members.any { it.id == memberId }) {
+            photoFile?.let { discardProfilePhoto(it) }
+            return false
+        }
         val a = if (avatar in avatarChoices) avatar else avatarChoices.first()
-        addMember(n, a, age.coerceIn(3, 99))
+        addMember(n, a, age.coerceIn(3, 99), id = memberId, photo = file)
         playerName = n
         hasSeenWelcome = true
         return true
     }
 
-    fun addMember(name: String, avatar: String, age: Int) {
-        val m = FamilyMember(UUID.randomUUID().toString(), name, avatar, age)
+    fun addMember(
+        name: String, avatar: String, age: Int,
+        id: String = UUID.randomUUID().toString(),
+        photo: String? = null,
+    ): FamilyMember {
+        val m = FamilyMember(id, name, avatar, age, photo)
         members = members + m
         if (members.size == 1 || activeMemberId.isEmpty()) activeMemberId = m.id
+        return m
     }
-    fun updateMember(m: FamilyMember) { members = members.map { if (it.id == m.id) m else it } }
+    /** Updates name, avatar and age. The photo is kept as stored: change it only with [setMemberPhoto] / [removeMemberPhoto]. */
+    fun updateMember(m: FamilyMember) { members = members.map { if (it.id == m.id) m.copy(photo = it.photo) else it } }
     fun deleteMember(id: String) {
         if (members.size <= 1) return
+        val old = members.firstOrNull { it.id == id }
         members = members.filterNot { it.id == id }
         if (activeMemberId == id) activeMemberId = members.firstOrNull()?.id ?: ""
+        old?.photo?.let { discardProfilePhoto(it) }
+    }
+
+    // MARK: Profile photos (filesDir/profiles/)
+
+    /** The app's own folder for profile photos, or null without storage (some unit tests). */
+    val profilesDir: File?
+        get() = filesDir?.let { File(it, PROFILES_DIR) }
+
+    /** The member's photo file, or null if they have none (or it is missing). Remote players never have one. */
+    fun photoFile(member: FamilyMember): File? {
+        val name = member.photo ?: return null
+        if (!isSafeFileName(name)) return null
+        return profilesDir?.let { File(it, name) }?.takeIf { it.isFile }
+    }
+
+    /** Same format the stored photo will have (512 × 512 JPEG), or null if unreadable. Safe off the main thread. */
+    fun normalizeProfilePhoto(bytes: ByteArray): ByteArray? = photoEncoder.encode(bytes)
+
+    /**
+     * Encodes [bytes] and writes them completely to a new, randomly named file for [memberId]
+     * (temp file + rename). Touches no state, so it is safe off the main thread.
+     * Returns the file name, or null if decoding or writing failed (nothing is left behind).
+     */
+    fun writeProfilePhoto(memberId: String, bytes: ByteArray): String? {
+        val dir = profilesDir ?: return null
+        if (memberId.isBlank() || !isSafeFileName(memberId)) return null
+        val jpeg = runCatching { photoEncoder.encode(bytes) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return null
+        val name = "$memberId-${UUID.randomUUID()}.jpg"
+        val tmp = File(dir, "$name$TMP_SUFFIX")
+        val target = File(dir, name)
+        return runCatching {
+            dir.mkdirs()
+            java.io.FileOutputStream(tmp).use { out ->
+                out.write(jpeg)
+                out.fd.sync()
+            }
+            check(tmp.renameTo(target)) { "rename failed" }
+            name
+        }.getOrElse {
+            tmp.delete()
+            target.delete()
+            null
+        }
+    }
+
+    /**
+     * Main thread. Points [memberId] at a file written by [writeProfilePhoto], then deletes the
+     * member's previous photo. Returns false (and discards the new file) if the member no longer
+     * exists or the file isn't valid.
+     */
+    fun applyMemberPhoto(memberId: String, fileName: String): Boolean {
+        val m = members.firstOrNull { it.id == memberId }
+        if (m == null || !isOwnProfileFile(memberId, fileName)) {
+            discardProfilePhoto(fileName)
+            return false
+        }
+        if (m.photo == fileName) return true
+        members = members.map { if (it.id == memberId) it.copy(photo = fileName) else it }
+        m.photo?.let { discardProfilePhoto(it) }
+        return true
+    }
+
+    /**
+     * Saves a new profile photo: new file written first, then the member updated, then the old
+     * file deleted. Returns false and changes nothing if the image can't be decoded or written.
+     */
+    fun setMemberPhoto(memberId: String, bytes: ByteArray): Boolean {
+        if (members.none { it.id == memberId }) return false
+        val file = writeProfilePhoto(memberId, bytes) ?: return false
+        return applyMemberPhoto(memberId, file)
+    }
+
+    /** Back to the emoji: clears the field, then deletes the file. */
+    fun removeMemberPhoto(memberId: String) {
+        val old = members.firstOrNull { it.id == memberId }?.photo ?: return
+        members = members.map { if (it.id == memberId) it.copy(photo = null) else it }
+        discardProfilePhoto(old)
+    }
+
+    /** Deletes a profile photo file that no member uses (e.g. a save that was abandoned). */
+    fun discardProfilePhoto(fileName: String) {
+        if (!isSafeFileName(fileName)) return
+        if (members.any { it.photo == fileName }) return
+        profilesDir?.let { File(it, fileName).delete() }
+    }
+
+    private fun isSafeFileName(name: String): Boolean =
+        name.isNotBlank() && name != "." && name != ".." && '/' !in name && '\\' !in name && '\u0000' !in name
+
+    private fun isOwnProfileFile(memberId: String, fileName: String): Boolean =
+        isSafeFileName(fileName) && fileName.startsWith("$memberId-") && fileName.endsWith(".jpg") &&
+            profilesDir?.let { File(it, fileName).isFile } == true
+
+    /** At start-up (before any save can be in flight): removes temp files and photos no member uses. */
+    private fun cleanUpProfilePhotos() {
+        val dir = profilesDir ?: return
+        val used = members.mapNotNull { it.photo }.toSet()
+        runCatching { dir.listFiles()?.forEach { f -> if (f.isFile && f.name !in used) f.delete() } }
     }
 
     fun rawPoints(m: FamilyMember, today: Boolean): Int =
@@ -521,6 +646,8 @@ class GameStore(
     }
 
     companion object {
+        const val PROFILES_DIR = "profiles"
+        private const val TMP_SUFFIX = ".tmp"
         private val placeholderTrip = Trip(
             "none", "", "🧭", Place("", 0.0, 0.0), Place("", 0.0, 0.0), emptyList(), 150, false, TravelMode.CAR,
         )

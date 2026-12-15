@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import kotlinx.coroutines.delay
+import java.io.File
 import kotlin.random.Random
 
 /** Chunky enamel-sign card: white surface with a navy outline (.signCard()). */
@@ -109,7 +110,11 @@ fun StarBadge(count: Int) {
 }
 
 @Composable
-fun AvatarBubble(avatar: String, size: Dp = 56.dp, tint: Color = Theme.sign) {
+/**
+ * Round avatar: [photo] (cropped to the circle) if given and readable, otherwise the emoji.
+ * For a local player use AvatarBubble(member); remote players and QR are always emoji-only.
+ */
+fun AvatarBubble(avatar: String, size: Dp = 56.dp, tint: Color = Theme.sign, photo: File? = null) {
     Box(
         Modifier
             .size(size)
@@ -118,7 +123,8 @@ fun AvatarBubble(avatar: String, size: Dp = 56.dp, tint: Color = Theme.sign) {
             .border(2.dp, Theme.outline, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        Text(avatar, fontSize = (size.value * 0.5f).sp)
+        val emoji: @Composable () -> Unit = { Text(avatar, fontSize = (size.value * 0.5f).sp) }
+        if (photo != null) ProfilePhotoImage(photo, Modifier.fillMaxSize(), fallback = emoji) else emoji()
     }
 }
 

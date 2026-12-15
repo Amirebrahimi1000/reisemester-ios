@@ -50,6 +50,8 @@ struct StartDraft {
     var name = ""
     var avatar = "🦊"
     var age = 9
+    /// Picked photo (already cropped to 512 × 512), saved when the player is created.
+    var photo: Data?
 }
 
 /// The one page shown the first time the app opens: language, name, profile picture and age.
@@ -65,7 +67,7 @@ struct StartView: View {
             Theme.canvas.ignoresSafeArea()
             ScrollView {
                 VStack(spacing: 20) {
-                    AvatarBubble(avatar: draft.avatar, size: 110)
+                    AvatarBubble(avatar: draft.avatar, photoData: draft.photo, size: 110)
                         .padding(.top, 24)
                         .animation(.spring(duration: 0.3), value: draft.avatar)
                     Text("Reisemester")
@@ -102,6 +104,10 @@ struct StartView: View {
                                 .accessibilityAddTraits(on ? .isSelected : [])
                             }
                         }
+                        ProfilePhotoPicker(hasPhoto: draft.photo != nil,
+                                           onPicked: { draft.photo = $0 },
+                                           onRemove: { draft.photo = nil })
+                            .padding(.top, 4)
                     }
 
                     section(t("Hvor gammel er du?", "How old are you?")) {
@@ -112,7 +118,10 @@ struct StartView: View {
                     }
 
                     Button(t("Start reisen! 🎉", "Start the journey! 🎉")) {
-                        store.completeOnboarding(name: draft.name, avatar: draft.avatar, age: draft.age)
+                        let ok = store.completeOnboarding(name: draft.name, avatar: draft.avatar, age: draft.age, photo: draft.photo)
+                        if ok, draft.photo != nil, store.members.first?.photo == nil {
+                            store.toast = Toast(text: t("Klarte ikke å lagre bildet. Du kan legge det til senere.", "Couldn't save the photo. You can add it later."))
+                        }
                     }
                     .buttonStyle(SignButtonStyle())
                     .disabled(!valid)

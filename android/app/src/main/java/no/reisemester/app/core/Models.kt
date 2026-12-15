@@ -151,6 +151,12 @@ data class FamilyMember(
     val name: String,
     val avatar: String,
     val age: Int,
+    /**
+     * File name of a real profile photo in the app's own `profiles/` folder, or null.
+     * Optional, so data saved before photos existed decodes unchanged. Never shared (QR, text, print).
+     * Only changed through GameStore.setMemberPhoto / removeMemberPhoto.
+     */
+    val photo: String? = null,
 ) {
     val isAdult: Boolean get() = age >= 18
     /** Younger players get a bonus so a 6-year-old and a 10-year-old compete on equal terms. */

@@ -75,6 +75,7 @@ import no.reisemester.app.core.AppData
 import no.reisemester.app.core.LocationFetcher
 import no.reisemester.app.core.haversineKm
 import no.reisemester.app.core.t
+import no.reisemester.app.ui.MemberAvatarInline
 import no.reisemester.app.ui.LocalNav
 import no.reisemester.app.ui.LocalStore
 import no.reisemester.app.ui.MascotView
@@ -245,7 +246,7 @@ private fun Hero(onWho: () -> Unit, onTrips: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text(store.activeMember?.avatar ?: "🦊", fontSize = 22.sp)
+                MemberAvatarInline(store.activeMember, size = 28.dp, emojiSize = 22.sp, fallbackEmoji = "🦊")
                 Text(t("Hei", "Hi") + ", ${store.activeName}!", fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                 Icon(Icons.Filled.UnfoldMore, null, tint = Color.White, modifier = Modifier.size(14.dp))
