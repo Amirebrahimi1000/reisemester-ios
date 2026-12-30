@@ -48,6 +48,5 @@ Ved siste endring besto 45 iPhone-tester og 71 Android-tester lokalt.
    - Android: `AndroidManifest.xml`, `MainActivity.kt`, `Home.kt`, `More.kt`, `TripSummary.kt`, `ShareLeaderboard.kt`, `GameStore.kt`
    - Felles: `summary_template*` i `Reisemester/Resources/`, og `tools/check_parity.py`
    - «Reisemester» er også navnet på et nivå og en diplomtittel. Avklar om de skal beholdes.
-2. **Rett CI for Android.** Jobben stopper i steget `android-actions/setup-android@v3`, før testene kjører.
-3. **Maskot.** Reven Rasmus bruker 🦊, som også er standard profilbilde. Vurder en egen tegnet figur.
-4. **Butikkene.** Utviklerkontoer, signering (`DEVELOPMENT_TEAM` er tom) og butikktekster gjenstår.
+2. **Maskot.** Reven Rasmus bruker 🦊, som også er standard profilbilde. Vurder en egen tegnet figur.
+3. **Butikkene.** Utviklerkontoer, signering (`DEVELOPMENT_TEAM` er tom) og butikktekster gjenstår.
