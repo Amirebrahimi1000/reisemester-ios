@@ -32,6 +32,9 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: android-actions/setup-android@v3
+        with:
+          # Standardpakken «tools» finnes ikke lenger. Gradle henter det bygget trenger.
+          packages: ""
       - run: yes | sdkmanager --licenses > /dev/null || true
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --console=plain
 
